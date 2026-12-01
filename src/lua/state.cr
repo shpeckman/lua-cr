@@ -1,0 +1,394 @@
+module Lua
+  # Standard libraries a `State` opens.
+  #
+  # `Sandbox`, the default, holds the libraries that cannot reach the host
+  # system or break the encapsulation of Lua code; `Debug` is opt-in.
+  @[Flags]
+  enum Library
+    # The basic functions: `print`, `pairs`, `pcall`, `load`, ...
+    Base
+    Coroutine
+    Table
+    String
+    Math
+    Debug
+    Sandbox = Base | Coroutine | Table | String | Math
+  end
+
+  # An independent Lua interpreter with its own global variables.
+  #
+  # ```
+  # lua = Lua::State.new
+  # lua.eval("return 1 + 2") # => 3
+  # ```
+  #
+  # A `State` is not thread-safe: use it from one fiber at a time.
+  class State
+    private LOADED_G_KEY  = Str.new("_G")
+    private LOADED_KEY    = Str.new("_LOADED")
+    private GLOBAL_PREFIX = "_G."
+    # Default collector parameters, in `collectgarbage("param")` order.
+    private GC_DEFAULTS = {20, 50, 70, 250, 200, 200 * 48}
+    # Standard libraries, in 'linit.c' order.
+    private LIBRARIES = {
+      {Library::Base, Lib::Base},
+      {Library::Coroutine, Lib::CoLib},
+      {Library::Table, Lib::TabLib},
+      {Library::String, Lib::StrLib},
+      {Library::Math, Lib::MathLib},
+      {Library::Debug, Lib::DbLib},
+    }
+    # Instructions between two checks of `#time_limit`.
+    private CLOCK_INTERVAL = 1024
+    private INSTRUCTION_LIMIT_MESSAGE = "instruction limit exceeded"
+    private TIME_LIMIT_MESSAGE        = "time limit exceeded"
+
+    # Message handler of `#call`: records the traceback of the error.
+    private TRACEBACK_HANDLER = NativeFunction.new(->(co : Coroutine) {
+      co.state.last_traceback = co.traceback(nil, 1)
+      1
+    })
+
+    # Returns the table of global variables.
+    getter globals : Table
+    # Table of loaded modules ('package.loaded').
+    protected getter loaded : Table
+    @main : Coroutine? = nil
+    # Metatables of the basic types without own metatables: nil, boolean,
+    # number, string, function and thread.
+    @type_metatables = StaticArray(Table?, 6).new(nil)
+    @warn_mode = WarnMode::Off
+    # Collector bookkeeping reported by `collectgarbage`; Crystal's own
+    # collector does the work.
+    protected property? gc_stopped : Bool = false
+    protected property? gc_generational : Bool = false
+    @gc_params = StaticArray(UInt8, 6).new(0_u8)
+
+    # Returns the maximum number of VM instructions a `#call` or `#eval` may
+    # run, or `nil` for no limit.
+    getter instruction_limit : Int64? = nil
+    # Returns the maximum time a `#call` or `#eval` may run, or `nil` for no
+    # limit.
+    getter time_limit : Time::Span? = nil
+    @instructions_left = 0_i64
+    @deadline = Time.instant
+    @clock = 0
+    # Message of the limit the running call exceeded.
+    @limit_hit : String? = nil
+    # Calls from Crystal in progress.
+    @depth = 0
+    # Traceback of the last error that reached `#call`.
+    protected setter last_traceback : String? = nil
+
+    private enum WarnMode
+      Off
+      On
+      Continued
+    end
+
+    # Creates a state with the standard *libraries* loaded.
+    #
+    # ```
+    # Lua::State.new                                         # sandboxed
+    # Lua::State.new(Lua::Library::Sandbox | Lua::Library::Debug) # with `debug`
+    # ```
+    def initialize(libraries : Library = Library::Sandbox)
+      @globals = Table.new
+      @loaded = Table.new
+      @loaded.set(LOADED_G_KEY, @globals)
+      GC_DEFAULTS.each_with_index { |v, i| @gc_params[i] = State.code_param(v.to_u32) }
+      LIBRARIES.each { |flag, library| library.open(self) if libraries.includes?(flag) }
+    end
+
+    # Limits each `#call` and `#eval` to *limit* VM instructions; `nil`
+    # removes the limit.
+    #
+    # Exceeding the limit raises `LimitError`. The count covers the Lua code
+    # the call runs, including coroutines and nested calls from Crystal;
+    # library functions written in Crystal, such as `string.rep`, count as
+    # one instruction.
+    def instruction_limit=(limit : Int) : Int
+      @instruction_limit = limit.to_i64
+      limit
+    end
+
+    # :ditto:
+    def instruction_limit=(limit : Nil) : Nil
+      @instruction_limit = nil
+    end
+
+    # Limits each `#call` and `#eval` to *limit* of running time; `nil`
+    # removes the limit.
+    #
+    # Exceeding the limit raises `LimitError`. The time is checked between
+    # VM instructions, so a long-running library function written in Crystal
+    # finishes before the limit applies.
+    def time_limit=(limit : Time::Span?) : Time::Span?
+      @time_limit = limit
+    end
+
+    # Returns the global variable *name*, without metamethods.
+    def [](name : String) : Value
+      @globals[Str.new(name)]
+    end
+
+    # Sets the global variable *name* to *value*, without metamethods.
+    def []=(name : String, value : Value) : Value
+      @globals[Str.new(name)] = value
+    end
+
+    # Compiles *source*, Lua text or a binary chunk made by `string.dump`,
+    # into a function without running it.
+    #
+    # *chunkname* names the chunk in error messages: `"=name"` is used
+    # verbatim, `"@file.lua"` as a file name, and anything else as source
+    # text. It defaults to *source*. Raises `SyntaxError` when *source* is not
+    # valid Lua or is a malformed binary chunk. Binary chunks are not
+    # verified: a corrupted one can crash the process, so only load binary
+    # chunks from trusted sources.
+    def load(source : String | Bytes, chunkname : String? = nil) : Function
+      bytes = source.to_slice
+      name = chunkname || (source.is_a?(String) ? source : String.new(bytes))
+      load_chunk(bytes, Str.new(name), nil, @globals)
+    end
+
+    # Calls *function* with *args* and returns all its results.
+    #
+    # Raises `RuntimeError` when the call fails, `LimitError` when it exceeds
+    # `#instruction_limit` or `#time_limit`.
+    def call(function : Value, *args) : Array(Value)
+      values = args.map(&.to_lua(self))
+      co = main
+      base = co.top
+      co.check_stack(args.size + 2)
+      co.push TRACEBACK_HANDLER
+      func = co.top
+      co.push function
+      values.each { |arg| co.push arg }
+      ci = co.ci
+      ci.top = co.top if ci.top < co.top
+      start_limits if @depth == 0
+      @depth += 1
+      begin
+        status = co.pcall(func, base) { co.call_noyield(func, MULTRET) }
+      ensure
+        @depth -= 1
+      end
+      if status.ok?
+        results = Array(Value).new(co.top - func) { |i| co.stack[func + i] }
+        co.top = base
+        results
+      else
+        error = co.stack[func]
+        co.top = base
+        traceback, @last_traceback = @last_traceback, nil
+        if message = @limit_hit
+          raise LimitError.new(Str.new(message), traceback)
+        end
+        ex = failure(error, status)
+        ex.traceback = traceback
+        raise ex
+      end
+    end
+
+    # Runs *source* as a chunk and returns its first result, or `nil`.
+    #
+    # Raises `SyntaxError` when *source* is not valid Lua, and `RuntimeError`
+    # when running it fails.
+    def eval(source : String, chunkname : String? = nil) : Value
+      call(load(source, chunkname)).first?
+    end
+
+    def inspect(io : IO) : Nil
+      io << "#<Lua::State>"
+    end
+
+    # Returns the registry table ('LUA_REGISTRYINDEX'): `false`, the globals
+    # and the main coroutine at indices 1 to 3, and the loaded modules.
+    protected getter(registry : Table) do
+      Table.new(3, 1).tap do |t|
+        t.set(1_i64, false)
+        t.set(2_i64, @globals)
+        t.set(3_i64, main)
+        t.set(LOADED_KEY, @loaded)
+      end
+    end
+
+    # Whether an execution limit is set.
+    protected def limited? : Bool
+      !(@instruction_limit.nil? && @time_limit.nil?)
+    end
+
+    # Resets the execution limits for a new call from Crystal.
+    private def start_limits : Nil
+      @limit_hit = nil
+      @instructions_left = @instruction_limit || 0_i64
+      @deadline = Time.instant + (@time_limit || Time::Span.zero)
+      @clock = CLOCK_INTERVAL
+      main.limit_checks = limited?
+    end
+
+    # Raises an error in *co* when the running call exceeded a limit; once
+    # exceeded, the error repeats on every instruction, so `pcall` cannot
+    # absorb it.
+    protected def check_limits(co : Coroutine) : Nil
+      if message = @limit_hit
+        co.run_error(message)
+      end
+      if @instruction_limit && (@instructions_left -= 1) < 0
+        @limit_hit = INSTRUCTION_LIMIT_MESSAGE
+      elsif @time_limit && (@clock -= 1) <= 0
+        @clock = CLOCK_INTERVAL
+        @limit_hit = TIME_LIMIT_MESSAGE if Time.instant > @deadline
+      end
+      if message = @limit_hit
+        co.run_error(message)
+      end
+    end
+
+    # The main coroutine; it cannot yield.
+    protected def main : Coroutine
+      @main ||= Coroutine.new(self).tap &.n_ccalls = 0x10000_u32
+    end
+
+    # Compiles or loads *source*, continued by the pieces *reader* returns, into a
+    # closure whose first upvalue is *env*. *mode* lists the accepted chunk
+    # kinds ('b' binary, 't' text), `nil` for both. Raises `SyntaxError`
+    # ('luaD_protectedparser').
+    protected def load_chunk(source : Bytes, chunkname : Str, mode : String?, env : Value, reader : Proc(Bytes?)? = nil) : Closure
+      binary = source.size > 0 && source[0] == 0x1b_u8
+      kind = binary ? "binary" : "text"
+      if mode && !mode.includes?(kind[0])
+        raise SyntaxError.new("attempt to load a #{kind} chunk (mode is '#{mode}')")
+      end
+      closure = if binary
+                  Undump.new(source, chunkname, reader).load
+                else
+                  Closure.new(Compiler.compile(source, chunkname, reader))
+                end
+      upvals = closure.upvals
+      closure.proto.upvalues.size.times { |i| upvals[i] = UpVal.new }
+      upvals[0].set(env) if closure.proto.upvalues.size > 0
+      closure
+    end
+
+    # Sets *library* as global *name* and in the loaded-modules table
+    # ('luaL_requiref').
+    protected def register(name : Str, library : Table) : Nil
+      @globals.set(name, library)
+      @loaded.set(name, library)
+    end
+
+    # Returns the metatable shared by values of the type of *v*.
+    protected def type_metatable(v : Value) : Table?
+      case v
+      when Table    then v.metatable
+      when Userdata then v.metatable
+      else               @type_metatables[State.type_slot(v)]
+      end
+    end
+
+    # Sets the metatable shared by values of the type of *v*, which is not a
+    # table or a userdata.
+    protected def set_type_metatable(v : Value, mt : Table?) : Nil
+      @type_metatables[State.type_slot(v)] = mt
+    end
+
+    protected def self.type_slot(v : Value) : Int32
+      case v
+      when Nil            then 0
+      when Bool           then 1
+      when Int64, Float64 then 2
+      when Str            then 3
+      when Function       then 4
+      else                     5
+      end
+    end
+
+    # Returns the name under which *f* is a global or a module field, such
+    # as `"print"` or `"string.format"` ('pushglobalfuncname').
+    protected def global_func_name(f : Value) : String?
+      name = nil
+      @loaded.each do |mod, entries|
+        next unless mod.is_a?(Str)
+        if Values.raw_equal?(entries, f)
+          name = mod.to_s
+        elsif entries.is_a?(Table)
+          entries.each do |key, value|
+            if key.is_a?(Str) && Values.raw_equal?(value, f)
+              name = "#{mod}.#{key}"
+              break
+            end
+          end
+        end
+        break if name
+      end
+      name && name.starts_with?(GLOBAL_PREFIX) ? name[GLOBAL_PREFIX.size..] : name
+    end
+
+    # Emits the warning *message*; *tocont* marks a piece continued by the
+    # next call. Warnings start off; "@on" and "@off" switch them
+    # ('warnfoff', 'warnfon', 'warnfcont').
+    protected def warn(message : Str, tocont : Bool) : Nil
+      bytes = message.to_slice
+      if !@warn_mode.continued? && !tocont && bytes.size > 0 && bytes[0] == '@'.ord
+        case message.to_s
+        when "@on"  then @warn_mode = WarnMode::On
+        when "@off" then @warn_mode = WarnMode::Off
+        end
+        return
+      end
+      return if @warn_mode.off?
+      STDERR << "Lua warning: " if @warn_mode.on?
+      STDERR.write bytes
+      if tocont
+        @warn_mode = WarnMode::Continued
+      else
+        STDERR << '\n'
+        STDERR.flush
+        @warn_mode = WarnMode::On
+      end
+    end
+
+    # Returns collector parameter *index* and sets it to *value* unless
+    # negative (`LUA_GCPARAM`).
+    protected def gc_param(index : Int32, value : Int64) : Int64
+      old = State.apply_param(@gc_params[index], 100_i64)
+      @gc_params[index] = State.code_param(value.to_u32!) if value >= 0
+      old
+    end
+
+    # Encodes a percentage as a floating-point byte ('luaO_codeparam').
+    protected def self.code_param(p : UInt32) : UInt8
+      return 0xFF_u8 if p.to_u64 >= (0x1F_u64 << (0xF - 7 - 1)) * 100
+      p = ((p.to_u64 * 128 + 99) // 100).to_u32
+      return p.to_u8 if p < 0x10
+      log = Numbers.ceil_log2(p + 1) - 5
+      (((p >> log) - 0x10) | ((log + 1) << 4)).to_u8
+    end
+
+    # Applies an encoded percentage to *x* ('luaO_applyparam').
+    protected def self.apply_param(p : UInt8, x : Int64) : Int64
+      m = (p & 0xF).to_i64
+      e = (p >> 4).to_i32
+      if e > 0
+        e -= 1
+        m += 0x10
+      end
+      e -= 7
+      max = Int64::MAX
+      if e >= 0
+        x < (max // 0x1F) >> e ? (x * m) << e : max
+      else
+        e = -e
+        if x < max // 0x1F
+          (x * m) >> e
+        elsif (x >> e) < max // 0x1F
+          (x >> e) * m
+        else
+          max
+        end
+      end
+    end
+  end
+end

@@ -1,0 +1,9 @@
+name: lua-cr
+version: 0.1.0
+
+description: |
+  Lua 5.5 ported to pure Crystal, for embedding Lua in Crystal projects.
+
+crystal: ">= 1.22.0"
+
+license: MIT

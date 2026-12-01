@@ -1,0 +1,78 @@
+module Lua
+  class State
+    # The error value and exception of the last Crystal exception raised
+    # into Lua by a converted proc or exposed method.
+    protected setter host_failure : {Str, Exception}? = nil
+
+    @exposed_metatables = {} of Bridge::Members => Table
+
+    # Returns the value of the global variable *name* converted to *type*,
+    # without metamethods.
+    #
+    # ```
+    # lua.eval("x = 42")
+    # lua["x", as: Int32] # => 42
+    # ```
+    #
+    # Raises `ConversionError` if the value does not convert.
+    def [](name : String, *, as type : T.class) : T forall T
+      T.from_lua(self[name], self)
+    end
+
+    # Sets the global variable *name* to *value* converted with `to_lua`,
+    # without metamethods.
+    #
+    # ```
+    # lua["limit"] = 10
+    # lua["add"] = ->(a : Int64, b : Int64) { a + b }
+    # lua.eval("return add(limit, 1)") # => 11
+    # ```
+    #
+    # Raises `ConversionError` if *value* does not convert.
+    def []=(name : String, value)
+      @globals[Str.new(name)] = value.to_lua(self)
+      value
+    end
+
+    # Runs the chunk *source* and returns its results converted to *type*.
+    #
+    # A `Tuple` type takes one result per element; any other type takes the
+    # first result. Raises `ConversionError` if a result does not convert,
+    # and what `#eval(source, chunkname)` raises otherwise.
+    #
+    # ```
+    # lua.eval("return 1 + 2", as: Int32)                 # => 3
+    # lua.eval("return 'a', 2", as: Tuple(String, Int64)) # => {"a", 2}
+    # lua.eval("return {1, 2}", as: Array(Float64))       # => [1.0, 2.0]
+    # ```
+    def eval(source : String, chunkname : String? = nil, *, as type : T.class) : T forall T
+      Bridge.results(call(load(source, chunkname)), self, T)
+    end
+
+    # Calls *function* with *args* and returns the results converted to
+    # *type*, as `#eval` does.
+    #
+    # Raises `ConversionError` if a result does not convert, and what
+    # `#call(function, *args)` raises otherwise.
+    def call(function : Value, *args, as type : T.class) : T forall T
+      Bridge.results(call(function, *args), self, T)
+    end
+
+    # Returns the metatable of the userdata wrapping objects of the exposed
+    # class with *members*.
+    protected def exposed_metatable(members : Bridge::Members) : Table
+      @exposed_metatables[members] ||= Bridge.metatable(members)
+    end
+
+    # Returns the exception to raise for a call that failed with the error
+    # object *value* and *status*.
+    private def failure(value : Value, status : Status) : RuntimeError
+      if (host = @host_failure) && value.is_a?(Str) && host[0].same?(value)
+        @host_failure = nil
+        RuntimeError.new(value, cause: host[1])
+      else
+        RuntimeError.new(value, status)
+      end
+    end
+  end
+end
