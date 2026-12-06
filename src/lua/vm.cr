@@ -9,32 +9,32 @@ module Lua
     # otherwise falls through to the following `MMBIN` ('op_arith').
     private macro vm_arith(v2, iop, fop)
       %v1 = @stack[base + Instr.b(i)]
-      %v2 = {{v2}}
+      %v2 = {{ v2 }}
       if %v1.is_a?(Int64) && %v2.is_a?(Int64)
         x = %v1
         y = %v2
         pc += 1
-        @stack[base + Instr.a(i)] = {{iop}}
+        @stack[base + Instr.a(i)] = {{ iop }}
       elsif (fx = Numbers.to_float_ns?(%v1)) && (fy = Numbers.to_float_ns?(%v2))
         pc += 1
-        @stack[base + Instr.a(i)] = {{fop}}
+        @stack[base + Instr.a(i)] = {{ fop }}
       end
     end
 
     # Float arithmetic on two numbers ('op_arithf').
     private macro vm_arithf(v2, fop)
-      if (fx = Numbers.to_float_ns?(@stack[base + Instr.b(i)])) && (fy = Numbers.to_float_ns?({{v2}}))
+      if (fx = Numbers.to_float_ns?(@stack[base + Instr.b(i)])) && (fy = Numbers.to_float_ns?({{ v2 }}))
         pc += 1
-        @stack[base + Instr.a(i)] = {{fop}}
+        @stack[base + Instr.a(i)] = {{ fop }}
       end
     end
 
     # Bitwise operation on two values with integer representations
     # ('op_bitwise').
     private macro vm_bitwise(v2, op)
-      if (x = Numbers.to_integer_ns?(@stack[base + Instr.b(i)])) && (y = Numbers.to_integer_ns?({{v2}}))
+      if (x = Numbers.to_integer_ns?(@stack[base + Instr.b(i)])) && (y = Numbers.to_integer_ns?({{ v2 }}))
         pc += 1
-        @stack[base + Instr.a(i)] = {{op}}
+        @stack[base + Instr.a(i)] = {{ op }}
       end
     end
 
@@ -45,19 +45,19 @@ module Lua
       if %v1.is_a?(Int64)
         x = %v1
         pc += 1
-        @stack[base + Instr.a(i)] = {{iop}}
+        @stack[base + Instr.a(i)] = {{ iop }}
       elsif %v1.is_a?(Float64)
         fx = %v1
         fy = y.to_f64
         pc += 1
-        @stack[base + Instr.a(i)] = {{fop}}
+        @stack[base + Instr.a(i)] = {{ fop }}
       end
     end
 
     # Skips the next jump when *cond* differs from k, else performs it
     # ('docondjump').
     private macro vm_cond_jump(cond)
-      if ({{cond}}) != Instr.k?(i)
+      if ({{ cond }}) != Instr.k?(i)
         pc += 1
       else
         pc += Instr.sj(code[pc]) + 1
@@ -76,10 +76,10 @@ module Lua
       va = @stack[base + Instr.a(i)]
       vb = @stack[base + Instr.b(i)]
       cond = if va.is_a?(Int64) && vb.is_a?(Int64)
-               va {{iop.id}} vb
+               va {{ iop.id }} vb
              else
                vm_save
-               {{slow.id}}(va, vb)
+               {{ slow.id }}(va, vb)
              end
       vm_cond_jump(cond)
     end
@@ -89,11 +89,11 @@ module Lua
       va = @stack[base + Instr.a(i)]
       im = Instr.sb(i)
       cond = case va
-             when Int64   then va {{op.id}} im
-             when Float64 then va {{op.id}} im.to_f64
+             when Int64   then va {{ op.id }} im
+             when Float64 then va {{ op.id }} im.to_f64
              else
                vm_save
-               call_order_i_tm(va, im, {{flip}}, Instr.c(i) != 0, TM::{{event.id}})
+               call_order_i_tm(va, im, {{ flip }}, Instr.c(i) != 0, TM::{{ event.id }})
              end
       vm_cond_jump(cond)
     end
@@ -102,7 +102,7 @@ module Lua
     # execution returns; returns whether the coroutine yielded instead
     # ('luaV_execute').
     protected def execute(ci : CallInfo) : Bool
-      while true
+      loop do
         cl = @stack[ci.func].as(Closure)
         proto = cl.proto
         k = proto.k.to_unsafe
@@ -111,7 +111,7 @@ module Lua
         pc = ci.savedpc
         base = ci.func + 1
         trace_call(ci, proto) if @hookmask != 0
-        while true
+        loop do
           if @hookmask & MASK_TRACE != 0
             trace_exec(ci, proto, pc)
           end
@@ -615,7 +615,7 @@ module Lua
       while count < MAXTAGLOOP
         if t.is_a?(Table)
           tm = fast_tm(t.metatable, TM::INDEX)
-          return nil if tm.nil?
+          return if tm.nil?
         else
           tm = tm_by_obj(t, TM::INDEX)
           type_error(t, "index", where) if tm.nil?
@@ -776,7 +776,7 @@ module Lua
     # in place of the first ('luaV_concat').
     protected def concat(total : Int32) : Nil
       return if total == 1
-      while true
+      loop do
         top = @top
         n = 2
         v1 = @stack[top - 2]
@@ -877,10 +877,10 @@ module Lua
       unless limit
         flim = Numbers.to_float?(lim) || for_error(lim, "limit")
         if 0 < flim
-          return nil if step < 0
+          return if step < 0
           limit = Int64::MAX
         else
-          return nil if step > 0
+          return if step > 0
           limit = Int64::MIN
         end
       end
@@ -906,7 +906,7 @@ module Lua
       @stack[ra] = ncl
       uvs = ncl.upvals
       p.upvalues.each_with_index do |uv, i|
-        uvs[i] = uv.instack ? find_upval(base + uv.idx.to_i32) : encup[uv.idx]
+        uvs[i] = uv.instack? ? find_upval(base + uv.idx.to_i32) : encup[uv.idx]
       end
     end
   end

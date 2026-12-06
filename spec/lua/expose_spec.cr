@@ -159,7 +159,7 @@ describe Lua::Expose do
 
   it "hides ignored, private, block and operator members" do
     lua, _ = lua_with_point
-    %w(secret internal clear_y hidden each initialize to_s).each do |name|
+    %w[secret internal clear_y hidden each initialize to_s].each do |name|
       lua.eval("return p.#{name}").should be_nil
     end
     lua.eval("return p['+']").should be_nil

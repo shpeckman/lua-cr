@@ -1,8 +1,13 @@
 name: lua-cr
-version: 0.1.0
+version: 0.1.1
+
+authors:
+  - shpeckman
 
 description: |
   Lua 5.5 ported to pure Crystal, for embedding Lua in Crystal projects.
+
+repository: "https://github.com/shpeckman/lua-cr"
 
 crystal: ">= 1.22.0"
 

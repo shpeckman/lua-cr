@@ -273,7 +273,7 @@ module Lua
           return ci
         when NativeFunction
           precall_native(func, status, f)
-          return nil
+          return
         else
           status = try_func_tm(func, status)
         end
@@ -458,10 +458,10 @@ module Lua
           break
         rescue YieldUnwind
           raise YieldUnwind::INSTANCE
-        rescue ex2 : ThreadClosed
-          raise ex2
-        rescue ex2
-          status, value = Coroutine.classify(ex2)
+        rescue err : ThreadClosed
+          raise err
+        rescue err
+          status, value = Coroutine.classify(err)
         end
       end
       value = NO_ERROR_OBJECT if value.nil? && status.errrun?
@@ -616,7 +616,7 @@ module Lua
         n = ci.u2
       else
         status = Status::YIELD
-        kf = ci.k.not_nil!
+        kf = ci.k.not_nil! # ameba:disable Lint/NotNil
         status = finish_pcall(ci) if ci.flag?(CIST::YPCALL)
         @ci.top = @top if @ci.top < @top
         n = kf.call(self, status, ci.ctx)

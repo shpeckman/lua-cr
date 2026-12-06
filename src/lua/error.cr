@@ -60,7 +60,7 @@ module Lua
 
   # Unwinds native frames when a coroutine yields across them.
   private class YieldUnwind < Exception
-    INSTANCE = new.tap { |e| e.callstack = Exception::CallStack.new }
+    INSTANCE = new.tap(&.callstack=(Exception::CallStack.new))
   end
 
   # Unwinds a coroutine that closed itself up to its `Coroutine#resume`,

@@ -79,7 +79,7 @@ module Lua
 
       def self.db_setmetatable(co : Coroutine) : Int32
         mt = co.arg(2)
-        co.arg_type_error(2, "nil or table") unless !co.none?(2) && (mt.nil? || mt.is_a?(Table))
+        co.arg_type_error(2, "nil or table") if co.none?(2) || !(mt.nil? || mt.is_a?(Table))
         mt = mt.as(Table?)
         case v = co.arg(1)
         when Table    then v.metatable = mt
@@ -167,7 +167,7 @@ module Lua
       # Returns a set of the lines with code in function *f*, or `nil` for a
       # native function ('collectvalidlines').
       def self.active_lines(f : Value) : Table?
-        return nil unless f.is_a?(Closure)
+        return unless f.is_a?(Closure)
         p = f.proto
         lines = Table.new
         lineinfo = p.lineinfo

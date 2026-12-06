@@ -63,7 +63,7 @@ module Lua
     # Returns the previous call; only the base call has none.
     @[AlwaysInline]
     def prev : CallInfo
-      @previous.not_nil!
+      @previous.not_nil! # ameba:disable Lint/NotNil
     end
 
     @[AlwaysInline]

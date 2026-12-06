@@ -259,7 +259,7 @@ module Lua
     # result.
     def self.results(values : Array(Value), state : State, type : T.class) : T forall T
       {% if T < Tuple %}
-        T.new({% for element, i in T.type_vars %} result(values, {{i}}, state, {{element}}), {% end %})
+        T.new({% for element, i in T.type_vars %} result(values, {{ i }}, state, {{ element }}), {% end %})
       {% else %}
         T.from_lua(values.first?, state)
       {% end %}
@@ -498,7 +498,7 @@ struct Tuple
   def self.from_lua(value : Lua::Value, state : Lua::State) : self
     {% begin %}
       table = Lua::Bridge.table(value)
-      Tuple.new({% for i in 0...T.size %} Lua::Bridge.position(table, {{i + 1}}, state, {{T[i]}}), {% end %})
+      Tuple.new({% for i in 0...T.size %} Lua::Bridge.position(table, {{ i + 1 }}, state, {{ T[i] }}), {% end %})
     {% end %}
   end
 end
@@ -518,7 +518,7 @@ struct NamedTuple
   def self.from_lua(value : Lua::Value, state : Lua::State) : self
     {% begin %}
       table = Lua::Bridge.table(value)
-      NamedTuple.new({% for key, type in T %} {{key.stringify}}: Lua::Bridge.field(table, {{key.stringify}}, state, {{type}}), {% end %})
+      NamedTuple.new({% for key, type in T %} {{ key.stringify }}: Lua::Bridge.field(table, {{ key.stringify }}, state, {{ type }}), {% end %})
     {% end %}
   end
 end
@@ -564,7 +564,7 @@ def Union.from_lua(value : Lua::Value, state : Lua::State)
         {% if type == String %}
           when Lua::Str then return value.to_s
         {% else %}
-          when {{type}} then return value
+          when {{ type }} then return value
         {% end %}
       {% end %}
       end
@@ -572,10 +572,10 @@ def Union.from_lua(value : Lua::Value, state : Lua::State)
     errors = [] of Lua::ConversionError
     {% for pair in [{Int64, ints + floats + others}, {Float64, floats + ints + others}, {Lua::Str, others + ints + floats}] %}
       {% unless pair[1].empty? %}
-        if value.is_a?({{pair[0]}})
+        if value.is_a?({{ pair[0] }})
           {% for type in pair[1] %}
             begin
-              return {{type}}.from_lua(value, state)
+              return {{ type }}.from_lua(value, state)
             rescue ex : Lua::ConversionError
               errors << ex
             end
@@ -587,13 +587,13 @@ def Union.from_lua(value : Lua::Value, state : Lua::State)
       unless value.is_a?(Int64 | Float64 | Lua::Str)
         {% for type in others + ints + floats %}
           begin
-            return {{type}}.from_lua(value, state)
+            return {{ type }}.from_lua(value, state)
           rescue ex : Lua::ConversionError
             errors << ex
           end
         {% end %}
       end
     {% end %}
-    raise Lua::Bridge.union_error(value, errors, [{% for name in names %} {{name}}, {% end %}] of String)
+    raise Lua::Bridge.union_error(value, errors, [{% for name in names %} {{ name }}, {% end %}] of String)
   {% end %}
 end

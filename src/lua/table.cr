@@ -140,7 +140,7 @@ module Lua
         k = n.value.key
         return n.value.val if k.is_a?(Str) && k == key
         nx = n.value.next
-        return nil if nx == 0
+        return if nx == 0
         i += nx
       end
     end

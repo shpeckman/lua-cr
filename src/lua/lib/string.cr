@@ -219,7 +219,7 @@ module Lua
 
       # Returns argument *arg* as a number, converting numeric strings, or
       # `nil` ('tonum').
-      def self.tonum(co : Coroutine, arg : Int32) : Int64 | Float64 | Nil
+      def self.tonum(co : Coroutine, arg : Int32) : Int64 | Float64?
         case v = co.arg(arg)
         when Int64, Float64 then v
         when Str            then Numbers.str_to_number(v)
@@ -516,7 +516,7 @@ module Lua
                 @co.error("missing '[' after '%f' in pattern") unless pat_at(p) == '['.ord
                 ep = class_end(p)
                 previous = s == 0 ? 0 : @src[s - 1].to_i32
-                unless !match_bracket_class(previous, p, ep - 1) && match_bracket_class(src_at(s).to_i32, p, ep - 1)
+                if match_bracket_class(previous, p, ep - 1) || !match_bracket_class(src_at(s).to_i32, p, ep - 1)
                   s = -1
                   break
                 end
@@ -666,7 +666,7 @@ module Lua
             end
             more = s1 < ls
             s1 += 1
-            break unless more && !anchor
+            break if !more || anchor
           end
         end
         co.push(nil)
@@ -768,7 +768,7 @@ module Lua
         srcl = src.bytesize
         tr = co.arg(3)
         max_s = co.opt_integer(4, srcl.to_i64 + 1)
-        unless !co.none?(3) && tr.is_a?(Int64 | Float64 | Str | Function | Table)
+        if co.none?(3) || !tr.is_a?(Int64 | Float64 | Str | Function | Table)
           co.arg_type_error(3, "string/function/table")
         end
         news = tr.is_a?(Int64 | Float64 | Str) ? co.check_str(3).to_slice : Bytes.empty

@@ -194,7 +194,7 @@ module Lua
     # Returns the string at stack index *idx*, converting a number in place
     # ('lua_tolstring').
     protected def to_str?(idx : Int32) : Str?
-      return nil if idx >= @top
+      return if idx >= @top
       case v = @stack[idx]
       when Str     then v
       when Int64   then @stack[idx] = Str.new(Numbers.to_s(v))

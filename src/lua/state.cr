@@ -12,7 +12,7 @@ module Lua
     String
     Math
     Debug
-    Sandbox = Base | Coroutine | Table | String | Math
+    Sandbox   = Base | Coroutine | Table | String | Math
   end
 
   # An independent Lua interpreter with its own global variables.
@@ -39,7 +39,7 @@ module Lua
       {Library::Debug, Lib::DbLib},
     }
     # Instructions between two checks of `#time_limit`.
-    private CLOCK_INTERVAL = 1024
+    private CLOCK_INTERVAL            = 1024
     private INSTRUCTION_LIMIT_MESSAGE = "instruction limit exceeded"
     private TIME_LIMIT_MESSAGE        = "time limit exceeded"
 
@@ -89,7 +89,7 @@ module Lua
     # Creates a state with the standard *libraries* loaded.
     #
     # ```
-    # Lua::State.new                                         # sandboxed
+    # Lua::State.new                                              # sandboxed
     # Lua::State.new(Lua::Library::Sandbox | Lua::Library::Debug) # with `debug`
     # ```
     def initialize(libraries : Library = Library::Sandbox)

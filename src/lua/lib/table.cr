@@ -54,10 +54,10 @@ module Lua
         v = co.arg(arg)
         return if v.is_a?(Table)
         mt = co.metatable_of(v)
-        unless mt &&
-               (!what.read? || !mt.get_str(TM::INDEX.name).nil?) &&
-               (!what.write? || !mt.get_str(TM::NEWINDEX.name).nil?) &&
-               (!what.len? || v.is_a?(Str) || !mt.get_str(TM::LEN.name).nil?)
+        if mt.nil? ||
+           (what.read? && mt.get_str(TM::INDEX.name).nil?) ||
+           (what.write? && mt.get_str(TM::NEWINDEX.name).nil?) ||
+           (what.len? && !v.is_a?(Str) && mt.get_str(TM::LEN.name).nil?)
           co.arg_type_error(arg, "table")
         end
       end
@@ -277,18 +277,22 @@ module Lua
           i = lo
           j = up &- 1
           # invariant: t[lo .. i] <= pivot <= t[j .. up]
-          while true
+          loop do
             # repeats ++i while t[i] < pivot
-            ai = geti(i &+= 1)
+            i &+= 1
+            ai = geti(i)
             while less?(ai, pivot)
               @co.error("invalid order function for sorting") if i == up &- 1
-              ai = geti(i &+= 1)
+              i &+= 1
+              ai = geti(i)
             end
             # repeats --j while pivot < t[j]
-            aj = geti(j &-= 1)
+            j &-= 1
+            aj = geti(j)
             while less?(pivot, aj)
               @co.error("invalid order function for sorting") if j < i
-              aj = geti(j &-= 1)
+              j &-= 1
+              aj = geti(j)
             end
             if j < i # no elements out of place?
               set2(up &- 1, ai, i, pivot)

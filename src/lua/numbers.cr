@@ -28,7 +28,7 @@ module Lua
     # Applies *op* to two numbers without metamethods or string coercion
     # ('luaO_rawarith'); unary operators ignore *b*. Returns `nil` when the
     # operands do not fit the operator, including integer division by zero.
-    def self.arith?(op : ArithOp, a : Value, b : Value) : Int64 | Float64 | Nil
+    def self.arith?(op : ArithOp, a : Value, b : Value) : Int64 | Float64?
       case op
       when .band?, .bor?, .bxor?, .shl?, .shr?, .bnot?
         i1 = to_integer_ns?(a)
@@ -40,7 +40,7 @@ module Lua
         float_arith(op, n1, n2) if n1 && n2
       else
         if a.is_a?(Int64) && b.is_a?(Int64)
-          return nil if (op.mod? || op.idiv?) && b == 0
+          return if (op.mod? || op.idiv?) && b == 0
           int_arith(op, a, b)
         else
           n1 = to_float_ns?(a)
@@ -109,7 +109,7 @@ module Lua
     def self.float_to_int?(n : Float64, mode : F2I) : Int64?
       f = n.floor
       if n != f
-        return nil if mode.eq?
+        return if mode.eq?
         f += 1.0 if mode.ceil?
       end
       if f >= Int64::MIN.to_f64 && f < MAX_FLOAT_BOUND
@@ -161,7 +161,7 @@ module Lua
     end
 
     # Converts *v* to a number (integer or float), coercing strings.
-    def self.to_number?(v : Value) : Int64 | Float64 | Nil
+    def self.to_number?(v : Value) : Int64 | Float64?
       case v
       when Int64, Float64 then v
       when Str            then str_to_number(v)
@@ -170,13 +170,13 @@ module Lua
 
     # Converts the whole string *s* to a number, as 'lua_stringtonumber'
     # does; returns `nil` when *s* is not a numeral.
-    def self.str_to_number(s : Str) : Int64 | Float64 | Nil
+    def self.str_to_number(s : Str) : Int64 | Float64?
       str_to_number(s.to_slice)
     end
 
     # :ditto:
-    def self.str_to_number(s : Bytes) : Int64 | Float64 | Nil
-      return nil if s.empty? || s.includes?(0_u8)
+    def self.str_to_number(s : Bytes) : Int64 | Float64?
+      return if s.empty? || s.includes?(0_u8)
       str_to_int(s) || str_to_float(s)
     end
 
@@ -226,7 +226,7 @@ module Lua
         lastd = MAXLASTD + (neg ? 1 : 0)
         while i < n && digit?(s[i])
           d = (s[i] - 48_u8).to_i32
-          return nil if a >= MAXBY10S && (a > MAXBY10S || d > lastd)
+          return if a >= MAXBY10S && (a > MAXBY10S || d > lastd)
           a = a &* 10 &+ d
           empty = false
           i += 1
@@ -235,7 +235,7 @@ module Lua
       while i < n && space?(s[i])
         i += 1
       end
-      return nil if empty || i != n
+      return if empty || i != n
       (neg ? 0_u64 &- a : a).to_i64!
     end
 
@@ -257,16 +257,16 @@ module Lua
     # strtod follows the C locale of the host program, so a numeral it
     # rejects is retried with the locale's decimal point in place of '.'.
     private def self.str_to_float(s : Bytes) : Float64?
-      s.each { |c| return nil if (c | 0x20_u8) == 'n'.ord }
+      s.each { |c| return if (c | 0x20_u8) == 'n'.ord }
       buf = Bytes.new(s.size + 1)
       s.copy_to(buf)
       if r = str_to_float_loc(buf, s.size)
         return r
       end
       dot = s.index('.'.ord.to_u8)
-      return nil if dot.nil? || s.size > MAXLENNUM
+      return if dot.nil? || s.size > MAXLENNUM
       point = LibLocale.localeconv.value.decimal_point.value.to_u8!
-      return nil if point == '.'.ord
+      return if point == '.'.ord
       buf[dot] = point
       str_to_float_loc(buf, s.size)
     end
@@ -277,7 +277,7 @@ module Lua
       endp = Pointer(LibC::Char).null
       r = LibC.strtod(buf.to_unsafe.as(LibC::Char*), pointerof(endp))
       endpos = (endp.as(UInt8*) - buf.to_unsafe).to_i32
-      return nil if endpos == 0
+      return if endpos == 0
       while endpos < size && space?(buf[endpos])
         endpos += 1
       end

@@ -35,16 +35,16 @@ module Lua
       count = co.arg_count
       if overloaded
         {% for i in 0...C.size %}
-          candidate = candidates[{{i}}]
+          candidate = candidates[{{ i }}]
           return invoke(co, candidate) if candidate.arity == count && accepts?(co, candidate)
         {% end %}
       end
       {% for i in 0...C.size %}
-        candidate = candidates[{{i}}]
+        candidate = candidates[{{ i }}]
         return invoke(co, candidate) if candidate.arity == count
       {% end %}
       {% for i in 0...C.size %}
-        candidate = candidates[{{i}}]
+        candidate = candidates[{{ i }}]
         return invoke(co, candidate) if candidate.arity > count
       {% end %}
       invoke(co, candidates.last)
@@ -55,7 +55,7 @@ module Lua
     private def self.accepts?(co : Coroutine, proc : Proc(*T, R)) : Bool forall T, R
       {% for i in 0...T.size %}
         begin
-          {{T[i]}}.from_lua(co.arg({{i + 1}}), co.state)
+          {{ T[i] }}.from_lua(co.arg({{ i + 1 }}), co.state)
         rescue ConversionError
           return false
         end
@@ -68,15 +68,15 @@ module Lua
     private def self.invoke(co : Coroutine, proc : Proc(*T, R)) : Int32 forall T, R
       {% begin %}
         {% for i in 0...T.size %}
-          arg{{i}} = argument(co, {{i + 1}}, {{T[i]}})
+          arg{{ i }} = argument(co, {{ i + 1 }}, {{ T[i] }})
         {% end %}
-        result = guard(co) { proc.call({% for i in 0...T.size %} arg{{i}}, {% end %}) }
+        result = guard(co) { proc.call({% for i in 0...T.size %} arg{{ i }}, {% end %}) }
         {% if R == Nil || R == NoReturn %}
           0
         {% elsif R < Tuple %}
-          co.check_stack({{R.size}})
+          co.check_stack({{ R.size }})
           result.each { |item| co.push item.to_lua(co.state) }
-          {{R.size}}
+          {{ R.size }}
         {% else %}
           co.push result.to_lua(co.state)
           1
@@ -126,8 +126,8 @@ module Lua
     def self.proc(value : Value, state : State, type : Proc(*T, R).class) forall T, R
       function = callable(value)
       {% begin %}
-        ->({% for i in 0...T.size %} arg{{i}} : {{T[i]}}, {% end %}) {
-          results = state.call(function, {% for i in 0...T.size %} arg{{i}}, {% end %})
+        ->({% for i in 0...T.size %} arg{{ i }} : {{ T[i] }}, {% end %}) {
+          results = state.call(function, {% for i in 0...T.size %} arg{{ i }}, {% end %})
           {% if R == Nil %}
             nil
           {% else %}

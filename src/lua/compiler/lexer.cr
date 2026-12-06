@@ -65,7 +65,7 @@ module Lua
     end
 
     # A token with its semantic value ('Token' and 'SemInfo').
-    record Token, kind : Int32, sem : Int64 | Float64 | Str | Nil = nil
+    record Token, kind : Int32, sem : Int64 | Float64 | Str? = nil
 
     # Lexical analyzer state ('LexState'), working on a complete source buffer.
     class Lexer
@@ -413,7 +413,6 @@ module Lua
             lex_error("unfinished string", Tk::STRING)
           when '\\'.ord
             save_and_next
-            c = -1
             read = true
             case @current
             when 'a'.ord then c = 0x07
@@ -539,7 +538,7 @@ module Lua
                 break unless Lexer.alnum?(@current)
               end
               word = @buff[0, @blen]
-              if (r = Tk::RESERVED[word]?)
+              if r = Tk::RESERVED[word]?
                 return Token.new(r)
               end
               return Token.new(Tk::NAME, new_string(word))

@@ -140,7 +140,7 @@ module Lua
     private def dump_upvalues(f : Proto) : Nil
       dump_int(f.upvalues.size)
       f.upvalues.each do |uv|
-        dump_byte(uv.instack ? 1 : 0)
+        dump_byte(uv.instack? ? 1 : 0)
         dump_byte(uv.idx)
         dump_byte(uv.kind)
       end

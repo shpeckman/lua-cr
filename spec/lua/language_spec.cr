@@ -42,8 +42,10 @@ describe "Lua language" do
     end
 
     it "parses escapes" do
-      run(%q(return "\x41\65\u{48}\z
-                    B")).should eq ["AAHB"]
+      run(<<-'LUA').should eq ["AAHB"]
+        return "\x41\65\u{48}\z
+                B"
+        LUA
     end
   end
 

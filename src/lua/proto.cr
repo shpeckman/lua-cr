@@ -25,7 +25,7 @@ module Lua
     property name : Str?
     # Whether the upvalue is in the enclosing function's stack (a register);
     # otherwise it is an upvalue of the enclosing function.
-    property instack : Bool
+    property? instack : Bool
     property idx : UInt8
     property kind : UInt8
 

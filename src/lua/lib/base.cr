@@ -88,18 +88,18 @@ module Lua
         elsif i < s.size && s[i] == '+'.ord
           i += 1
         end
-        return nil unless i < s.size && s[i].unsafe_chr.ascii_alphanumeric?
+        return unless i < s.size && s[i].unsafe_chr.ascii_alphanumeric?
         n = 0_u64
         while i < s.size && (c = s[i].unsafe_chr).ascii_alphanumeric?
           digit = c.ascii_number? ? c.ord - '0'.ord : c.upcase.ord - 'A'.ord + 10
-          return nil if digit >= base
+          return if digit >= base
           n = n &* base &+ digit
           i += 1
         end
         while i < s.size && SPACE_CHARS.includes?(s[i])
           i += 1
         end
-        return nil unless i == s.size
+        return unless i == s.size
         (neg ? 0_u64 &- n : n).to_i64!
       end
 
@@ -157,7 +157,7 @@ module Lua
       def self.b_setmetatable(co : Coroutine) : Int32
         mt = co.arg(2)
         t = co.check_table(1)
-        unless !co.none?(2) && (mt.nil? || mt.is_a?(Table))
+        if co.none?(2) || !(mt.nil? || mt.is_a?(Table))
           co.arg_type_error(2, "nil or table")
         end
         unless co.meta_field(t, METATABLE_KEY).nil?
@@ -287,7 +287,7 @@ module Lua
 
       # Returns the mode argument at *arg* ('getMode').
       def self.load_mode(co : Coroutine, arg : Int32) : String?
-        return nil if co.none_or_nil?(arg)
+        return if co.none_or_nil?(arg)
         mode = co.check_str(arg).to_s
         co.arg_error(arg, "invalid mode") if mode.includes?('B')
         mode

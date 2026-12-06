@@ -14,7 +14,7 @@ describe Lua::Table do
     t[false] = other
     t[other] = 1.5
     t[1_i64].should eq key("one")
-    t[2.5].should eq true
+    t[2.5].should be_true
     t[key("k")].should eq 3
     t[false].as(Lua::Table).should be other
     t[other].should eq 1.5

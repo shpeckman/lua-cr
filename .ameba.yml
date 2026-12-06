@@ -1,0 +1,12 @@
+# Short names (`f`, `t`, `co`, `uv`) follow the reference Lua C sources.
+Naming/BlockParameterName:
+  Enabled: false
+
+# The VM, compiler and libraries mirror the C control flow.
+Metrics/CyclomaticComplexity:
+  Enabled: false
+
+# `get_label`, `set_multret` and `set_one_ret` mirror the 'luaK_*' names.
+Naming/AccessorMethodName:
+  Excluded:
+    - src/lua/compiler/code.cr

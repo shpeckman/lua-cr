@@ -63,7 +63,7 @@ module Lua
     protected def tm(event : TM) : Value
       if event <= TM::EQ
         bit = 1_u8 << event.value
-        return nil if @tm_flags & bit != 0
+        return if @tm_flags & bit != 0
         v = get_str(event.name)
         @tm_flags |= bit if v.nil?
         v

@@ -50,7 +50,7 @@ describe "Procs as Lua functions" do
 
   it "ignores extra arguments and passes nil for missing optional ones" do
     lua = Lua::State.new
-    lua["show"] = ->(a : Int32?, b : String | Int64 | Nil) { "#{a.inspect} #{b.inspect}" }
+    lua["show"] = ->(a : Int32?, b : String | Int64?) { "#{a.inspect} #{b.inspect}" }
     lua.eval("return show()", as: String).should eq "nil nil"
     lua.eval("return show(1, 'x', 'extra')", as: String).should eq %(1 "x")
     lua.eval("return show(2, 3)", as: String).should eq "2 3"
@@ -73,7 +73,7 @@ describe "Procs as Lua functions" do
 
   it "turns exceptions into Lua errors" do
     lua = Lua::State.new
-    lua["fail"] = ->(message : String) { raise Boom.new(message); nil }
+    lua["fail"] = ->(message : String) : Nil { raise Boom.new(message) }
     lua.eval("return pcall(fail, 'kaboom')", as: Tuple(Bool, String)).should eq({false, "kaboom"})
     error = expect_raises(Lua::RuntimeError, "kaboom") { lua.eval("fail('kaboom')") }
     error.value.should eq "kaboom"
@@ -82,7 +82,7 @@ describe "Procs as Lua functions" do
 
   it "keeps the cause only for the error the exception raised" do
     lua = Lua::State.new
-    lua["fail"] = -> { raise Boom.new("first"); nil }
+    lua["fail"] = -> : Nil { raise Boom.new("first") }
     lua.eval("pcall(fail)")
     error = expect_raises(Lua::RuntimeError, "other") { lua.eval("error('other', 0)") }
     error.cause.should be_nil

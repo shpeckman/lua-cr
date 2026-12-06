@@ -142,7 +142,7 @@ module Lua
            when OpCode::LT, OpCode::LTI, OpCode::GTI then TM::LT
            when OpCode::LE, OpCode::LEI, OpCode::GEI then TM::LE
            when OpCode::CLOSE, OpCode::RETURN        then TM::CLOSE
-           else                                           return nil
+           else                                           return
            end
       {"metamethod", tm.name.to_s[2..]}
     end
@@ -218,7 +218,7 @@ module Lua
     # *func* ('luaG_callerror').
     protected def call_error(func : Int32) : NoReturn
       v = @stack[func]
-      extra = if (fn = func_name_from_call(@ci))
+      extra = if fn = func_name_from_call(@ci)
                 " (#{fn[0]} '#{fn[1]}')"
               else
                 var_info(func)
@@ -291,14 +291,14 @@ module Lua
       if ci.lua?
         p = @stack[ci.func].as(Closure).proto
         if n < 0
-          return nil unless p.flag & ProtoFlag::VAHID != 0 && n >= -ci.nextraargs
+          return unless p.flag & ProtoFlag::VAHID != 0 && n >= -ci.nextraargs
           return {"(vararg)", ci.func - ci.nextraargs - (n + 1)}
         end
         name = p.local_name(n, current_pc(ci)).try(&.to_s)
       end
       unless name
-        limit = ci.same?(@ci) ? @top : ci.next.not_nil!.func
-        return nil unless limit - base >= n && n > 0
+        limit = ci.same?(@ci) ? @top : ci.next.not_nil!.func # ameba:disable Lint/NotNil
+        return unless limit - base >= n && n > 0
         name = ci.lua? ? "(temporary)" : "(C temporary)"
       end
       {name, base + n - 1}

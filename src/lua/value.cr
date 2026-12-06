@@ -3,7 +3,7 @@ module Lua
   #
   # Lua integers are `Int64`, floats are `Float64` and strings are `Str`
   # (Lua strings are byte strings and need not be valid UTF-8).
-  alias Value = Nil | Bool | Int64 | Float64 | Str | Table | Function | Userdata | Coroutine
+  alias Value = Bool | Int64 | Float64 | Str | Table | Function | Userdata | Coroutine?
 
   # Returns the Lua type name of *value*, as the `type` function reports it.
   def self.type_name(value : Value) : String

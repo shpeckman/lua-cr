@@ -9,10 +9,10 @@ module Lua
   end
 
   # Hook masks ('LUA_MASK*'), plus an internal bit for execution limits.
-  private MASK_CALL  = 1_u8
-  private MASK_RET   = 2_u8
-  private MASK_LINE  = 4_u8
-  private MASK_COUNT = 8_u8
+  private MASK_CALL  =  1_u8
+  private MASK_RET   =  2_u8
+  private MASK_LINE  =  4_u8
+  private MASK_COUNT =  8_u8
   private MASK_LIMIT = 16_u8
   # Bits that ask the VM to stop before each instruction.
   private MASK_TRACE = MASK_LINE | MASK_COUNT | MASK_LIMIT

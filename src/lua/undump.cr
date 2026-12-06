@@ -131,7 +131,7 @@ module Lua
       size = load_size
       if size == 0
         idx = load_varint(UInt64::MAX)
-        return nil if idx == 0
+        return if idx == 0
         error("invalid string index") if idx > @strings.size
         return @strings[idx - 1]
       end

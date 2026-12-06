@@ -1,7 +1,7 @@
 require "spec"
 require "../src/lua-cr"
 
-alias Plain = Nil | Bool | Int64 | Float64 | String | Lua::Table | Lua::Function | Lua::Userdata | Lua::Coroutine
+alias Plain = Bool | Int64 | Float64 | String | Lua::Table | Lua::Function | Lua::Userdata | Lua::Coroutine?
 
 # Converts Lua strings in *values* to Crystal strings for easy comparison.
 def plain(values : Array(Lua::Value)) : Array(Plain)
@@ -16,5 +16,5 @@ end
 
 # Runs *source* and returns the message of the `Lua::RuntimeError` it raises.
 def run_error(source : String, libraries = Lua::Library::Sandbox) : String
-  expect_raises(Lua::RuntimeError) { run(source, libraries) }.message.not_nil!
+  expect_raises(Lua::RuntimeError) { run(source, libraries) }.message.to_s
 end

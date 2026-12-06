@@ -180,10 +180,10 @@ macro finished
     {% if type.annotation(::Lua::Expose) && type.private? %}
       {% type.raise "Lua::Expose: #{type} is private; only public classes can be exposed" %}
     {% elsif type.annotation(::Lua::Expose) %}
-      class {{type}}
+      class {{ type }}
         # :nodoc:
         def to_lua(state : ::Lua::State) : ::Lua::Value
-          ::Lua::Bridge.userdata(self, state, {{type}}.lua_members)
+          ::Lua::Bridge.userdata(self, state, {{ type }}.lua_members)
         end
 
         # :nodoc:
@@ -196,9 +196,9 @@ macro finished
           {% verbatim do %}
             {% begin %}
               {% type = @type.instance %}
-              {% parent = type.ancestors.find { |a| a.annotation(::Lua::Expose) } %}
+              {% parent = type.ancestors.find(&.annotation(::Lua::Expose)) %}
               {% groups = {} of Nil => Nil %}
-              ::Lua::Bridge.members({{type}}, {% if parent %} {{parent}}.lua_members {% else %} nil {% end %}) do |members|
+              ::Lua::Bridge.members({{ type }}, {% if parent %} {{ parent }}.lua_members {% else %} nil {% end %}) do |members|
                 {% for m in type.methods %}
                   {% ann = m.annotation(::Lua::Member) %}
                   {% plain = m.name.stringify.gsub(/[?=]\z/, "") %}
@@ -230,7 +230,7 @@ macro finished
                   {% skip = skip || (!(ann && ann[:name]) && !(plain =~ /\A[A-Za-z_][A-Za-z0-9_]*\z/)) %}
                   {% unless skip %}
                     {% if m.args.empty? && (m.body.is_a?(InstanceVar) || (ann && ann[:property])) %}
-                      members.add_reader({{lua_name}}, ::Lua::Bridge.accessor(->(receiver : {{type}}) { receiver.{{m.name}} }, {{lua_name}}))
+                      members.add_reader({{ lua_name }}, ::Lua::Bridge.accessor(->(receiver : {{ type }}) { receiver.{{ m.name }} }, {{ lua_name }}))
                     {% else %}
                       {% if m.splat_index || !m.double_splat.is_a?(Nop) || !m.free_vars.empty? %}
                         {% m.raise "Lua::Expose: #{type}##{m.name} has splat parameters or free variables; ignore it with @[Lua::Member(ignore: true)]" %}
@@ -242,7 +242,7 @@ macro finished
                       {% end %}
                       {% if m.args.size == 1 && m.name.stringify =~ /\A[A-Za-z_][A-Za-z0-9_]*=\z/ %}
                         {% a = m.args[0] %}
-                        members.add_writer({{lua_name}}, ::Lua::Bridge.accessor(->(receiver : {{type}}, value : ({{a.restriction.is_a?(Self) ? type : a.restriction}})) { receiver.{{m.name}}(value) }, {{lua_name}}))
+                        members.add_writer({{ lua_name }}, ::Lua::Bridge.accessor(->(receiver : {{ type }}, value : ({{ a.restriction.is_a?(Self) ? type : a.restriction }})) { receiver.{{ m.name }}(value) }, {{ lua_name }}))
                       {% else %}
                         {% groups[lua_name] = (groups[lua_name] || [] of Nil) + [m] %}
                       {% end %}
@@ -250,16 +250,16 @@ macro finished
                   {% end %}
                 {% end %}
                 {% for lua_name, defs in groups %}
-                  members.add_method({{lua_name}}, ::Lua::Bridge.method({
+                  members.add_method({{ lua_name }}, ::Lua::Bridge.method({
                     {% for m in defs %}
                       {% required = m.args.reject { |a| !a.default_value.is_a?(Nop) }.size %}
                       {% for c in (required..m.args.size) %}
-                        ->(receiver : {{type}}, {% for a, i in m.args[0...c] %} arg{{i}} : ({{a.restriction.is_a?(Self) ? type : a.restriction}}), {% end %}) {
-                          receiver.{{m.name}}({% for i in 0...c %} arg{{i}}, {% end %})
+                        ->(receiver : {{ type }}, {% for a, i in m.args[0...c] %} arg{{ i }} : ({{ a.restriction.is_a?(Self) ? type : a.restriction }}), {% end %}) {
+                          receiver.{{ m.name }}({% for i in 0...c %} arg{{ i }}, {% end %})
                         },
                       {% end %}
                     {% end %}
-                  }, {{defs.size > 1}}))
+                  }, {{ defs.size > 1 }}))
                 {% end %}
               end
             {% end %}

@@ -1,0 +1,8 @@
+/.claude/
+/.shards/
+/docs/
+/lib/
+/bin/
+*.dwarf
+shard.lock
+shard.override.yml

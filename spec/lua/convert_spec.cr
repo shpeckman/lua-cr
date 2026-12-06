@@ -19,7 +19,7 @@ private def lua_type(value) : String
 end
 
 private def conversion_error(& : -> _) : String
-  expect_raises(Lua::ConversionError) { yield }.message.not_nil!
+  expect_raises(Lua::ConversionError) { yield }.message.to_s
 end
 
 describe "Crystal to Lua conversion" do
