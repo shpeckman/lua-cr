@@ -21,12 +21,25 @@ module Lua
     # Shared empty hash part of tables without hash entries; never written.
     private DUMMY = Pointer(Node).malloc(1)
 
+    # Bytes per array slot: payload and tag.
+    private SLOT_SIZE = sizeof(UInt64) + sizeof(UInt8)
+
+    # Tags of array slots; an empty slot holds `nil`. A reference slot
+    # holds the object address, other slots the raw bits of the value.
+    private TAG_EMPTY = 0_u8
+    private TAG_BOOL  = 1_u8
+    private TAG_INT   = 2_u8
+    private TAG_FLOAT = 3_u8
+    private TAG_REF   = 4_u8
+
     @nodes : Pointer(Node) = DUMMY
     @lsizenode : UInt8 = 0_u8
     @dummy : Bool = true
     # Every node at or above this index has a key ('lastfree').
     @lastfree : Int32 = 0
-    @array : Pointer(Value) = Pointer(Value).null
+    # Array part ('compact array'): *asize* 8-byte payloads followed by
+    # *asize* tag bytes, in one block the GC scans for references.
+    @array : Pointer(UInt64) = Pointer(UInt64).null
     @asize : UInt32 = 0_u32
     @lenhint : UInt32 = 0_u32
 
@@ -81,8 +94,7 @@ module Lua
     def each(& : Value, Value ->) : Nil
       i = 0_u32
       while i < @asize
-        v = @array[i]
-        yield (i + 1).to_i64, v unless v.nil?
+        yield (i + 1).to_i64, arr_get(i) unless arr_empty?(i)
         i += 1
       end
       j = 0
@@ -126,7 +138,7 @@ module Lua
     protected def get_int(key : Int64) : Value
       u = key.to_u64! &- 1_u64
       if u < @asize
-        @array[u]
+        arr_get(u)
       else
         get_int_from_hash(key)
       end
@@ -168,8 +180,8 @@ module Lua
     protected def replace_int?(key : Int64, value : Value) : Bool
       u = key.to_u64! &- 1_u64
       if u < @asize
-        return false if @array[u].nil?
-        @array[u] = value
+        return false if arr_empty?(u)
+        arr_set(u, value)
         true
       else
         replace_slot?(find_int(key), value)
@@ -201,7 +213,7 @@ module Lua
     protected def set_int(key : Int64, value : Value) : Nil
       u = key.to_u64! &- 1_u64
       if u < @asize
-        @array[u] = value
+        arr_set(u, value)
       elsif (slot = find_int(key)) >= 0
         (@nodes + slot).value.val = value
       else
@@ -221,20 +233,20 @@ module Lua
       if asize > 0
         limit = @lenhint
         limit = 1_u32 if limit == 0
-        if @array[limit - 1].nil?
+        if arr_empty?(limit - 1)
           4.times do
             break unless limit > 1
             limit -= 1
-            return new_hint(limit) unless @array[limit - 1].nil?
+            return new_hint(limit) unless arr_empty?(limit - 1)
           end
           return new_hint(bin_search(0_u32, limit))
         else
           4.times do
             break unless limit < asize
             limit += 1
-            return new_hint(limit - 1) if @array[limit - 1].nil?
+            return new_hint(limit - 1) if arr_empty?(limit - 1)
           end
-          return new_hint(bin_search(limit, asize)) if @array[asize - 1].nil?
+          return new_hint(bin_search(limit, asize)) if arr_empty?(asize - 1)
         end
         @lenhint = asize
       end
@@ -250,8 +262,7 @@ module Lua
     protected def next(key : Value) : {Value, Value}?
       i = find_index(key)
       while i < @asize
-        v = @array[i]
-        return {(i + 1).to_i64, v} unless v.nil?
+        return {(i + 1).to_i64, arr_get(i)} unless arr_empty?(i)
         i += 1
       end
       j = (i - @asize).to_i32
@@ -272,13 +283,19 @@ module Lua
       alloc_nodes(nhsize)
       i = nasize
       while i < old_asize
-        v = @array[i]
-        insert_key((i + 1).to_i64, v) unless v.nil?
+        insert_key((i + 1).to_i64, arr_get(i)) unless arr_empty?(i)
         i += 1
       end
       if nasize != old_asize
-        array = nasize > 0 ? Pointer(Value).malloc(nasize) : Pointer(Value).null
-        array.copy_from(@array, Math.min(old_asize, nasize)) if old_asize > 0 && nasize > 0
+        if nasize > 0
+          array = GC.malloc(LibC::SizeT.new(nasize) * SLOT_SIZE).as(UInt64*)
+          if (kept = Math.min(old_asize, nasize)) > 0
+            array.copy_from(@array, kept)
+            (array + nasize).as(UInt8*).copy_from(arr_tags, kept)
+          end
+        else
+          array = Pointer(UInt64).null
+        end
         @array = array
       end
       @asize = nasize
@@ -294,6 +311,49 @@ module Lua
     # Resizes the array part to *nasize*, keeping the hash part size.
     protected def resize_array(nasize : UInt32) : Nil
       resize(nasize, @dummy ? 0_u32 : node_count.to_u32)
+    end
+
+    # --- Array part -------------------------------------------------------
+
+    @[AlwaysInline]
+    private def arr_tags : Pointer(UInt8)
+      (@array + @asize).as(UInt8*)
+    end
+
+    @[AlwaysInline]
+    private def arr_empty?(k) : Bool
+      arr_tags[k] == TAG_EMPTY
+    end
+
+    # 'getArrTag' and 'getArrVal'. Rebuilds the `Value` union in place: its
+    # type id comes from the tag, or from the object header of a reference.
+    @[AlwaysInline]
+    private def arr_get(k) : Value
+      bits = @array[k]
+      type_id = case arr_tags[k]
+                when TAG_REF   then Pointer(Int32).new(bits).value
+                when TAG_INT   then Int64.crystal_instance_type_id
+                when TAG_FLOAT then Float64.crystal_instance_type_id
+                when TAG_BOOL  then Bool.crystal_instance_type_id
+                else                Nil.crystal_instance_type_id
+                end
+      value = uninitialized Value
+      pointerof(value).as(Int32*).value = type_id
+      (pointerof(value).as(UInt64*) + 1).value = bits
+      value
+    end
+
+    @[AlwaysInline]
+    private def arr_set(k, value : Value) : Nil
+      tag, bits = case value
+                  in Nil       then {TAG_EMPTY, 0_u64}
+                  in Bool      then {TAG_BOOL, value ? 1_u64 : 0_u64}
+                  in Int64     then {TAG_INT, value.unsafe_as(UInt64)}
+                  in Float64   then {TAG_FLOAT, value.unsafe_as(UInt64)}
+                  in Reference then {TAG_REF, value.object_id}
+                  end
+      @array[k] = bits
+      arr_tags[k] = tag
     end
 
     # --- Hash part --------------------------------------------------------
@@ -477,7 +537,7 @@ module Lua
     # 'newcheckedkey'
     private def set_checked(key : Value, value : Value) : Nil
       if key.is_a?(Int64) && (key.to_u64! &- 1_u64) < @asize
-        @array[key - 1] = value
+        arr_set(key - 1, value)
       else
         insert_key(key, value)
       end
@@ -569,7 +629,7 @@ module Lua
           break if i > lim
         end
         while i <= lim
-          lc += 1 unless @array[i - 1].nil?
+          lc += 1 unless arr_empty?(i - 1)
           i += 1
         end
         ct.add(lg, lc)
@@ -612,7 +672,7 @@ module Lua
     private def bin_search(i : UInt32, j : UInt32) : UInt32
       while j - i > 1
         m = (i + j) // 2
-        if @array[m - 1].nil?
+        if arr_empty?(m - 1)
           j = m
         else
           i = m

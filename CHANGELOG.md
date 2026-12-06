@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Table array parts use Lua 5.5's compact layout (8-byte payload plus a
+  1-byte tag per slot instead of a 16-byte value): about 44% less memory
+  for array-like tables.
+
 ## 0.1.0 (2026-12-02)
 
 ### Added

@@ -22,6 +22,28 @@ describe Lua::Table do
     t[key("k")].should be_nil
   end
 
+  it "keeps every value type in the array part" do
+    lua = Lua::State.new
+    lua.eval(<<-LUA).should be_true
+      local f, co = function() end, coroutine.create(print)
+      local values = {false, true, -7, 2.5, "s", {}, f, print, co, math.huge, 0.0, -0}
+      local t = table.create(#values)
+      for i = 1, #values do t[i] = values[i] end
+      for i = 1, #values do
+        if rawequal(t[i], values[i]) == false or math.type(t[i]) ~= math.type(values[i]) then
+          return i
+        end
+      end
+      t[2] = nil
+      return #t == #values or #t == 1
+      LUA
+    t = Lua::Table.new(4, 0)
+    items = {Lua::Str.new("x"), Lua::Table.new, 1_i64, 3.5}
+    items.each_with_index { |v, i| t[i.to_i64 + 1] = v }
+    items.each_with_index { |v, i| t[i.to_i64 + 1].should eq v }
+    t[2_i64].as(Lua::Table).should be items[1]
+  end
+
   it "normalizes float keys with integer values" do
     t = Lua::Table.new
     t[3.0] = key("x")
