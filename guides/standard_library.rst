@@ -63,6 +63,7 @@ Differences from reference Lua
   ``table.sort`` picks random pivots on arrays over 100 elements, as in C.
 - Functions written in Crystal have no upvalues for ``debug.getupvalue``,
   and userdata have no user values (``debug.getuservalue`` returns ``nil``).
+- There is no light userdata: ``debug.upvalueid`` returns a full userdata.
 - Hooks set with ``debug.sethook`` belong to the coroutine, not to a
   registry table (``debug.getregistry()._HOOKKEY`` does not exist).
 - Tracebacks end at the outermost Lua call; they have no ``[C]: in ?`` line

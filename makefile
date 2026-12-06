@@ -1,6 +1,8 @@
 # makefile
 
-.PHONY: all help spec format lint docs
+.PHONY: all help spec official format lint docs
+
+LUA_TESTS ?= .lua-tests/lua-5.5.1-tests
 
 all: help
 
@@ -9,6 +11,13 @@ help:               ## Show this help
 
 spec:               ## Run spec suite
 	crystal spec
+
+official: $(LUA_TESTS) ## Run spec suite with the official Lua 5.5.1 tests
+	LUA_TESTS=$(abspath $(LUA_TESTS)) crystal spec --release spec/lua/official_spec.cr
+
+$(LUA_TESTS):
+	mkdir -p $(dir $(LUA_TESTS))
+	curl -sSfL https://www.lua.org/tests/lua-5.5.1-tests.tar.gz | tar xz -C $(dir $(LUA_TESTS))
 
 format:             ## Format sources and specs
 	crystal tool format src spec
