@@ -45,12 +45,13 @@ end
 takes the options of the reference `lua` except its interactive mode:
 
 ```sh
-bin/lua-cr [-e stat] [-l mod] [-v] [-W] [script [args]]
+bin/lua-cr [-e stat] [-l [g=]mod] [-v] [-E] [-W] [script [args]]
 ```
 
 It opens every library, reads and writes the host's files, reads the
-process environment and finds modules through `LUA_PATH_5_5` or
-`LUA_PATH` (default `./?.lua;./?/init.lua`).
+process environment, runs `LUA_INIT_5_5` or `LUA_INIT` and finds modules
+through `LUA_PATH_5_5` or `LUA_PATH` (default `./?.lua;./?/init.lua`);
+`-E` ignores those variables.
 
 ## Performance
 

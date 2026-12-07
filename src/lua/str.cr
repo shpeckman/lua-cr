@@ -24,8 +24,20 @@ module Lua
     # Unless *copy* is `false`, the bytes are copied; with `copy: false` the
     # caller must never modify *bytes* afterwards.
     def initialize(bytes : Bytes, copy : Bool = true)
-      source = copy ? bytes.dup : bytes
+      if copy
+        source = Str.buffer(bytes.size)
+        source.copy_from(bytes)
+      else
+        source = bytes
+      end
       @bytes = Slice.new(source.to_unsafe, source.size, read_only: true)
+    end
+
+    # Returns *size* bytes of uninitialized memory for a new string: the
+    # caller fills every byte before passing them to `Str.new` with
+    # `copy: false`. `Bytes.new` would clear them first.
+    protected def self.buffer(size : Int32) : Bytes
+      Bytes.new(GC.malloc_atomic(size).as(UInt8*), size)
     end
 
     # Returns the number of bytes in the string.

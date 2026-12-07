@@ -420,6 +420,7 @@ module Lua
               ci = newci
               break
             end
+            return false if @pending_error
             return true if @status.yield?
           when .tailcall?
             b = Instr.b(i)
@@ -434,7 +435,7 @@ module Lua
             close_upvals(base) if Instr.k?(i)
             n = pretailcall(ci, ra, b, delta)
             break if n == -1
-            return true if n < -1
+            return !@pending_error if n < -1
             ci.func -= delta
             pos_call(ci, n)
             return false if ci.flag?(CIST::FRESH)
@@ -816,7 +817,7 @@ module Lua
             n += 1
           end
           @state.check_memory(self, tl)
-          buf = Bytes.new(tl)
+          buf = Str.buffer(tl)
           pos = 0
           j = n
           while j > 0

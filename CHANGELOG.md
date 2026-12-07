@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.1.17 (2026-12-07)
+
+### Added
+
+- `lua-cr` takes `-eSTAT`, `-lMOD`, `-l g=mod`, `-E`, `LUA_INIT_5_5` and
+  `LUA_INIT`, like the reference `lua`.
+
+### Changed
+
+- `error` and `assert` caught by a `pcall` or `xpcall` up the same call
+  chain no longer unwind through a Crystal exception: about 20 times
+  faster, now on par with Lua 5.5.1.
+- Error positions reuse the formatted chunk name of each function, and new
+  strings from `..`, `string.rep` and error messages skip zero-filling
+  their buffer.
+- Coroutines allocate their list of to-be-closed variables on first use.
+
+### Fixed
+
+- `lua-cr` reports errors like the reference `lua`: through `__tostring`,
+  `(error object is a nil value)` for `error()`, and tracebacks that end
+  in `[C]: in ?` rather than `(...tail calls...)`.
+- Modules `lua-cr` finds through `LUA_PATH` load as `@./mod.lua` and get
+  the file name as second argument; a missing module lists the files
+  tried.
+- Benchmarks: binaries rebuild after any change under `src/`, build
+  targets create `bin/`, `bench-compare` picks the newest result by
+  version number, and lua-cr is timed by processor time, as the
+  references are.
+
 ## 0.1.16 (2026-12-07)
 
 ### Added

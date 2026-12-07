@@ -163,7 +163,7 @@ module Lua
           co.error("resulting string too large") if total == MAX_SIZE
           too_large_for_memory if total > Int32::MAX
           co.state.check_memory(co, total)
-          r = Bytes.new(total.to_i32)
+          r = Str.buffer(total.to_i32)
           src = s.to_slice.to_unsafe
           sp = sep.to_slice.to_unsafe
           p = r.to_unsafe

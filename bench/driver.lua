@@ -5,9 +5,9 @@
 --
 -- A module returns an object whose `inner_benchmark_loop(n)` runs the
 -- workload *n* times and returns whether the results were right, like the
--- Are We Fast Yet suite. lua-cr's bench worker defines `bench_clock` (wall
--- time) and `bench_start` (start of the measured iterations); other
--- interpreters use os.clock.
+-- Are We Fast Yet suite. lua-cr's bench worker defines `bench_clock`
+-- (processor time, as os.clock but finer) and `bench_start` (start of the
+-- measured iterations); other interpreters use os.clock.
 
 local name, iterations, inner, warmup = arg[1], tonumber(arg[2]), tonumber(arg[3]), tonumber(arg[4])
 local clock = bench_clock or os.clock

@@ -83,8 +83,7 @@ module Lua
       if (ci = call_at(level)) && ci.lua?
         line = current_line(ci)
         if line > 0
-          src = @stack[ci.func].as(Closure).proto.source
-          return "#{src ? ChunkId.format(src) : "?"}:#{line}: "
+          return "#{@stack[ci.func].as(Closure).proto.chunk_id}:#{line}: "
         end
       end
       ""
@@ -259,7 +258,7 @@ module Lua
     protected def pcall_k(nargs : Int32, nresults : Int32, errfunc : Int32, ctx : Int64 = 0_i64, k : Continuation? = nil) : Status
       func = @top - (nargs + 1)
       if k.nil? || !yieldable?
-        status = pcall(func, errfunc) { call_noyield(func, nresults) }
+        status = pcall(func, errfunc, direct: true) { call_noyield(func, nresults) }
       else
         ci = @ci
         ci.k = k

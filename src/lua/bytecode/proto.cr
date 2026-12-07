@@ -64,8 +64,14 @@ module Lua
     property abslineinfo : Array(AbsLineInfo) = [] of AbsLineInfo
     property locvars : Array(LocVar) = [] of LocVar
     property source : Str? = nil
+    @chunk_id : String? = nil
     property linedefined : Int32 = 0
     property lastlinedefined : Int32 = 0
+
+    # Returns the source formatted for messages ('luaO_chunkid'), or "?".
+    def chunk_id : String
+      @chunk_id ||= (source = @source) ? ChunkId.format(source) : "?"
+    end
 
     def vararg? : Bool
       @flag & (ProtoFlag::VAHID | ProtoFlag::VATAB) != 0

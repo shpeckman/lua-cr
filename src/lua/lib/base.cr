@@ -143,12 +143,13 @@ module Lua
         value = co.arg(1)
         if value.is_a?(Str) && level > 0
           position = co.where(level).to_slice
-          bytes = Bytes.new(position.size + value.bytesize)
+          bytes = Str.buffer(position.size + value.bytesize)
           position.copy_to(bytes)
           value.to_slice.copy_to(bytes + position.size)
           value = Str.new(bytes, false)
         end
-        raise RuntimeError.new(value)
+        co.push value
+        ERRORED
       end
 
       def self.b_getmetatable(co : Coroutine) : Int32

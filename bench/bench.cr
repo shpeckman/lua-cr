@@ -223,7 +223,7 @@ module Bench
       @crystal = Crystal::VERSION
       @cpu = File.read("/proc/cpuinfo")[/^model name\s*:\s*([^\n]+)/m, 1]? || "unknown"
       @gc_initial_heap_size = ENV["GC_INITIAL_HEAP_SIZE"]?
-      @gc_markers = @pinned_cpu ? "1" : ENV["GC_MARKERS"]?
+      @gc_markers = "1"
     end
   end
 
@@ -368,6 +368,13 @@ module Bench
     1
   end
 
+  # Returns the processor time of the process in seconds, as `os.clock`
+  # measures the reference interpreters.
+  def self.cpu_seconds : Float64
+    LibC.clock_gettime(LibC::CLOCK_PROCESS_CPUTIME_ID, out time)
+    time.tv_sec + time.tv_nsec / 1e9
+  end
+
   # Runs one benchmark and prints the time of each measured iteration in
   # microseconds, then the GC figures as a JSON line.
   def self.worker(name : String, iterations : Int32, warmup : Int32) : Int32
@@ -380,8 +387,7 @@ module Bench
         dirs.map { |dir| File.join(dir, "#{mod}.lua") }.find { |path| File.file?(path) }.try { |path| File.read(path) }
       end
       lua["arg"] = {entry.module_name, iterations, entry.inner, warmup}.each_with_index.to_h { |v, i| {i + 1, v.to_s} }
-      origin = Time.instant
-      lua["bench_clock"] = -> { (Time.instant - origin).total_seconds }
+      lua["bench_clock"] = -> { Bench.cpu_seconds }
       lua["bench_start"] = -> { probe.start }
       lua.call(lua.load(File.read(DRIVER), "@driver.lua"))
     else
@@ -390,11 +396,11 @@ module Bench
       warmup.times { check.call(job.call(entry.inner)) }
       probe.start
       iterations.times do
-        start = Time.instant
+        start = cpu_seconds
         ok = job.call(entry.inner)
-        elapsed = Time.instant - start
+        elapsed = cpu_seconds - start
         check.call(ok)
-        printf("%.1f\n", elapsed.total_microseconds)
+        printf("%.1f\n", elapsed * 1e6)
       end
     end
     extra = probe.finish(iterations) { lua.eval("collectgarbage() return collectgarbage('count')", as: Float64) * 1024 }
@@ -416,9 +422,9 @@ module Bench
     if cpu
       command = ["taskset", "-c", cpu.to_s] + command
     end
-    env = {"LUA_PATH" => "#{AWFY_DIR}/?.lua;#{LUA_DIR}/?.lua"}
-    # One CPU leaves no room for parallel marker threads.
-    env["GC_MARKERS"] = "1" if cpu
+    # Parallel marker threads would compete for a pinned CPU and add their
+    # CPU time to the process.
+    env = {"LUA_PATH" => "#{AWFY_DIR}/?.lua;#{LUA_DIR}/?.lua", "GC_MARKERS" => "1"}
     times = [] of Float64
     extras = [] of Extra
     options.processes.times do

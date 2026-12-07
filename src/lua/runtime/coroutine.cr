@@ -3,6 +3,9 @@ module Lua
   private MULTRET = -1
   # What a native function returns after calling `Coroutine#yield`.
   private YIELDED = -1
+  # What a native function returns to raise the error object on top of the
+  # stack (see `Coroutine#precall_native`).
+  private ERRORED = -3
 
   # A Lua thread: a coroutine with its own stack of values and calls
   # ('lua_State').
@@ -35,10 +38,17 @@ module Lua
 
     @stack_size : Int32
     @open_upval : UpVal? = nil
-    # Stack indices of the active to-be-closed variables.
-    @tbc = [] of Int32
+    # Stack indices of the active to-be-closed variables, made by the first.
+    @tbc : Array(Int32)? = nil
     # Protected calls running on this coroutine ('errorJmp' chain).
     @protected_depth = 0
+    # Level of native calls (`#c_calls`) at which a native function's error
+    # returns to the innermost `#pcall_k` instead of raising, or 0. Only
+    # `#ccall` and `#execute` stand between that call and the error there.
+    @fast_level = 0_u32
+    # Whether an error object on top of the stack is returning to the
+    # innermost `#pcall_k`.
+    @pending_error = false
 
     protected def initialize(@state : State)
       @stack = Pointer(Value).malloc(BASIC_STACK_SIZE + EXTRA_STACK)
@@ -244,7 +254,14 @@ module Lua
       ci = prep_call_info(func, status | CIST::C, @top + MINSTACK)
       hook_native_call(@top - func - 1) if @hookmask & MASK_CALL != 0
       n = f.body.call(self)
-      return YIELDED if n < 0
+      if n < 0
+        return YIELDED unless n == ERRORED
+        # Raising costs a microsecond or more; a protected call right above
+        # takes the error object without unwinding.
+        raise RuntimeError.new(@stack[@top - 1]) unless c_calls == @fast_level
+        @pending_error = true
+        return ERRORED
+      end
       pos_call(ci, n)
       n
     end
@@ -291,6 +308,7 @@ module Lua
         case f = @stack[func]
         when NativeFunction
           n = precall_native(func, status, f)
+          # A pending error (see `#precall_native`) also ends the caller.
           return n < 0 ? YIELDED - 1 : n
         when Closure
           p = f.proto
@@ -393,16 +411,18 @@ module Lua
         name = find_local(@ci, level - @ci.func).try(&.[0]) || "?"
         run_error("variable '#{name}' got a non-closable value")
       end
-      @tbc << level
+      (@tbc ||= [] of Int32) << level
     end
 
     # Closes upvalues and to-be-closed variables at or above *level*, calling
     # `__close` methods with the error of *status* ('luaF_close').
     protected def close(level : Int32, status : Status, yy : Bool) : Int32
       close_upvals(level)
-      while (tbc = @tbc.last?) && tbc >= level
-        @tbc.pop
-        call_close_method(tbc, status, yy)
+      if list = @tbc
+        while (tbc = list.last?) && tbc >= level
+          list.pop
+          call_close_method(tbc, status, yy)
+        end
       end
       level
     end
@@ -448,7 +468,24 @@ module Lua
     # went through the handler already, where it was raised.
     private def catch_error(ex : Exception) : Status
       status, value = Coroutine.classify(ex)
-      handled = passed_on?(ex)
+      handle_error(status, value, passed_on?(ex))
+    end
+
+    # Takes the error object a native function left for the innermost
+    # `#pcall_k` (see `#precall_native`) as `#catch_error` takes a raised
+    # one.
+    private def take_pending_error : Status
+      @pending_error = false
+      @top -= 1
+      handle_error(Status::ERRRUN, @stack[@top], false)
+    end
+
+    # Passes the error object *value* through the message handler unless
+    # *handled* and pushes it; returns the status of the error.
+    private def handle_error(status : Status, value : Value, handled : Bool) : Status
+      # The message handler and `__close` methods run below the level of
+      # the protected call, where errors must raise.
+      @fast_level = 0_u32
       while !handled && status.errrun? && @errfunc != 0
         begin
           check_stack(2)
@@ -533,21 +570,30 @@ module Lua
 
     # Runs the block in protected mode, restoring the stack to *old_top* with
     # the error object on it after an error ('luaD_pcall').
-    protected def pcall(old_top : Int32, ef : Int32, & : ->) : Status
+    # With *direct*, the block only calls a function with `#call_noyield`,
+    # and errors of native functions it calls directly return to here
+    # without raising.
+    protected def pcall(old_top : Int32, ef : Int32, direct : Bool = false, & : ->) : Status
       old_ci = @ci
       old_allowhook = @allowhook
       old_errfunc = @errfunc
+      old_fast_level = @fast_level
       @errfunc = ef
-      status = run_protected do
-        yield
-        Status::OK
-      end
-      unless status.ok?
-        @ci = old_ci
-        @allowhook = old_allowhook
-        status = close_protected(old_top, status)
-        set_error_obj(status, old_top)
-        shrink_stack
+      begin
+        @fast_level = direct ? c_calls + 1 : 0_u32
+        status = run_protected do
+          yield
+          @pending_error ? take_pending_error : Status::OK
+        end
+        unless status.ok?
+          @ci = old_ci
+          @allowhook = old_allowhook
+          status = close_protected(old_top, status)
+          set_error_obj(status, old_top)
+          shrink_stack
+        end
+      ensure
+        @fast_level = old_fast_level
       end
       @errfunc = old_errfunc
       status

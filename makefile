@@ -13,7 +13,7 @@ AWFY_SHA256 := 7dbf614e30f5146ea8bdaa4ae7dc83bb7bf7c54daf81bbc0db9ac3f0142ffe69
 
 VERSION := $(shell sed -n 's/^version: *//p' shard.yml)
 BENCH_SOURCES := bench/bench.cr $(shell find src -name '*.cr')
-BASE_FILE = $(or $(BASE),$(lastword $(sort $(wildcard bench/results/*.json))))
+BASE_FILE = $(or $(BASE),$(lastword $(shell ls bench/results/*.json 2> /dev/null | sort -V)))
 BENCH ?= DeltaBlue
 ITERATIONS ?= 10
 
@@ -40,6 +40,7 @@ $(LUA_TESTS):
 	rm -rf $@.tmp
 
 lua-cr:             ## Build the standalone interpreter into bin/lua-cr
+	@mkdir -p bin
 	crystal build --release src/cli.cr -o bin/lua-cr
 
 bench: bin/bench $(AWFY_DIR) ## Measure lua-cr (ARGS: benchmarks, groups, options)
@@ -76,15 +77,18 @@ profile-pages: bin/bench $(AWFY_DIR) ## Record the resident pages of BENCH with 
 	ms_print .bench/massif.out | head -60
 
 bin/bench: $(BENCH_SOURCES)
+	@mkdir -p bin
 	crystal build --release bench/bench.cr -o $@
 
 # Without a collector every allocation goes through malloc, which heaptrack
 # records with its stack. The default line tables are enough for perf and
 # heaptrack; --debug makes the code many times slower.
 bin/bench-nogc: $(BENCH_SOURCES)
+	@mkdir -p bin
 	crystal build --release -Dgc_none bench/bench.cr -o $@
 
 bin/bench-trace: $(BENCH_SOURCES)
+	@mkdir -p bin
 	crystal build --release -Dtracing bench/bench.cr -o $@
 
 $(AWFY_DIR):

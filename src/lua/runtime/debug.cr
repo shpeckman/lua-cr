@@ -181,8 +181,8 @@ module Lua
     protected def where_message(message : String, level_ci : CallInfo = @ci) : String
       return message unless level_ci.lua?
       p = @stack[level_ci.func].as(Closure).proto
-      if src = p.source
-        "#{ChunkId.format(src)}:#{p.line_at(current_pc(level_ci))}: #{message}"
+      if p.source
+        "#{p.chunk_id}:#{p.line_at(current_pc(level_ci))}: #{message}"
       else
         "?:?: #{message}"
       end
