@@ -29,14 +29,17 @@ module Lua
 
     # Kind of failure: a run-time error or an error inside a message handler.
     protected getter status : Status = Status::ERRRUN
+    # Whether the message handler already ran where the error was raised,
+    # before a call from Crystal passed the error on.
+    protected getter? handled = false
 
     def initialize(@value : Value, @traceback : String? = nil, cause : Exception? = nil)
       super(RuntimeError.describe(@value), cause)
       preset_callstack
     end
 
-    protected def initialize(@value : Value, @status : Status)
-      super(RuntimeError.describe(@value))
+    protected def initialize(@value : Value, @status : Status, @traceback : String? = nil, cause : Exception? = nil, @handled : Bool = false)
+      super(RuntimeError.describe(@value), cause)
       preset_callstack
     end
 

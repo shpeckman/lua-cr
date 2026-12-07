@@ -71,8 +71,8 @@ Tracebacks end at the outermost Lua call; they have no ``[C]: in ?`` line for
 the host program.
 
 An exception raised by a Crystal proc called from Lua reaches the host as a
-``RuntimeError`` whose ``#cause`` is the exception; see `Embedding
-<embedding.rst>`_.
+``RuntimeError`` whose ``#cause`` is the exception, also when it passes
+through procs that call Lua back; see `Embedding <embedding.rst>`_.
 
 Integer division by zero raises ``attempt to divide by zero``, and integer
 modulo by zero ``attempt to perform 'n%0'``, as in reference Lua.

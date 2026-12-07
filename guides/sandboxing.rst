@@ -65,7 +65,8 @@ Execution limits
 ----------------
 
 Two limits stop runaway code. Each applies to every ``#call`` and ``#eval``
-separately, and covers the coroutines and nested calls they run:
+separately, and covers the coroutines and nested calls they run; a limit set
+from a proc while a call runs applies to the rest of that call:
 
 .. code-block:: crystal
 

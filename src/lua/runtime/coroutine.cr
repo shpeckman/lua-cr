@@ -444,10 +444,12 @@ module Lua
 
     # Converts the exception that ended a protected call into a status and
     # pushes the error object, after passing it through the current message
-    # handler as 'luaG_errormsg' does.
+    # handler as 'luaG_errormsg' does. An error a call from Crystal passed on
+    # went through the handler already, where it was raised.
     private def catch_error(ex : Exception) : Status
       status, value = Coroutine.classify(ex)
-      while status.errrun? && @errfunc != 0
+      handled = passed_on?(ex)
+      while !handled && status.errrun? && @errfunc != 0
         begin
           check_stack(2)
           func = @top
@@ -463,12 +465,21 @@ module Lua
           raise err
         rescue err
           status, value = Coroutine.classify(err)
+          handled = passed_on?(err)
         end
       end
       value = NO_ERROR_OBJECT if value.nil? && status.errrun?
       @stack[@top] = value
       @top += 1
       status
+    end
+
+    # Whether *ex* is an error a call from Crystal passed on after the
+    # message handler ran on it; records the traceback it carries.
+    private def passed_on?(ex : Exception) : Bool
+      return false unless ex.is_a?(RuntimeError) && ex.handled?
+      ex.traceback.try { |traceback| @state.last_traceback = traceback }
+      true
     end
 
     # Returns the status and error object an exception stands for.
@@ -560,10 +571,14 @@ module Lua
       end
       @n_ccalls = from ? from.c_calls : 0_u32
       return resume_error("C stack overflow", nargs) if c_calls >= MAXCCALLS
-      self.limit_checks = @state.limited?
       @n_ccalls += 1
-      status = run_protected { resume_body(nargs) }
-      status = recover(status)
+      outer = @state.run_on(self)
+      begin
+        status = run_protected { resume_body(nargs) }
+        status = recover(status)
+      ensure
+        @state.run_on(outer)
+      end
       if status.error?
         @status = status
         set_error_obj(status, @top)
@@ -685,7 +700,12 @@ module Lua
     # unwinds to its `#resume` ('lua_closethread').
     protected def close_thread(from : Coroutine?) : Status
       @n_ccalls = from ? from.c_calls : 0_u32
-      status = reset_thread(@status)
+      outer = @state.run_on(self)
+      begin
+        status = reset_thread(@status)
+      ensure
+        @state.run_on(outer)
+      end
       raise ThreadClosed.new(status) if same?(from)
       status
     end

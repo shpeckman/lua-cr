@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.14 (2026-12-07)
+
+### Fixed
+
+- `State#call` and `#eval` from a proc run in the coroutine that called
+  the proc, as `lua_call` does: `coroutine.running`, `status`,
+  `isyieldable` and `close`, hooks, `debug.getinfo`, `getlocal`,
+  tracebacks and `error` levels see that coroutine, not the main one.
+- Errors pass through nested calls from Crystal without being caught:
+  the message handler of `xpcall` runs before `__close` methods and sees
+  the whole stack, and `RuntimeError#cause` and `#traceback` survive any
+  number of nested calls, also from `__close` methods and hooks.
+- Nested calls, coroutines and the parser share one C stack budget:
+  deep recursion through procs, coroutines or `load` readers raises
+  `C stack overflow` instead of crashing the process.
+- `instruction_limit=`, `time_limit=` and `memory_limit=` set from a
+  proc take effect for the rest of the running call, and a limit error a
+  proc rescued no longer fails the calls that follow.
+
 ## 0.1.13 (2026-12-07)
 
 ### Added

@@ -140,4 +140,131 @@ describe Lua::State do
       ex.message.should eq "attempt to call a nil value"
     end
   end
+
+  describe "#call from a proc" do
+    it "runs in the coroutine that called the proc" do
+      lua = nesting_state
+      lua.eval(<<-LUA, as: Tuple(Bool, Bool, String, String)).should eq({true, false, "running", "attempt to yield across a C-call boundary"})
+        local co
+        co = coroutine.create(function()
+          return each(function()
+            local _, err = pcall(coroutine.yield)
+            return {coroutine.running() == co, coroutine.isyieldable(), coroutine.status(co), err}
+          end)
+        end)
+        return table.unpack(select(2, coroutine.resume(co)))
+        LUA
+    end
+
+    it "lets a coroutine close itself from the callback" do
+      lua = nesting_state
+      lua.eval(<<-LUA, as: Tuple(String, String)).should eq({"closed", "dead"})
+        local log
+        local co
+        co = coroutine.create(function()
+          local x <close> = setmetatable({}, {__close = function() log = "closed" end})
+          each(function() coroutine.close(co) end)
+        end)
+        coroutine.resume(co)
+        return log, coroutine.status(co)
+        LUA
+    end
+
+    it "runs the hooks of the coroutine that called the proc" do
+      lua = nesting_state(Lua::Library::All)
+      lua.eval(<<-LUA, "=test", as: Tuple(Bool, Bool)).should eq({true, true})
+        local seen = false
+        local co = coroutine.create(function()
+          debug.sethook(function(_, line) if line == 5 then seen = true end end, "l")
+          each(function()
+            local a = 1
+          end)
+          debug.sethook()
+        end)
+        coroutine.resume(co)
+        return seen, debug.gethook() == nil
+        LUA
+    end
+
+    it "passes errors on to Lua without unwinding first" do
+      lua = nesting_state(Lua::Library::All)
+      lua.eval(<<-LUA, "=test", as: Tuple(String, Bool)).should eq({"handler:E close:H", true})
+        local log = {}
+        local function f()
+          local x <close> = setmetatable({}, {__close = function(_, e) log[#log + 1] = "close:" .. tostring(e) end})
+          error("E", 0)
+        end
+        xpcall(each, function(e) log[#log + 1] = "handler:" .. e return "H" end, f)
+        local _, tb = xpcall(each, debug.traceback, function() error("boom") end)
+        return table.concat(log, " "), tb:find("[C]: in global 'error'", 1, true) ~= nil
+        LUA
+    end
+
+    it "keeps the cause and traceback through nested calls" do
+      lua = nesting_state
+      lua["fail"] = -> : Nil { raise ArgumentError.new("deep") }
+      error = expect_raises(Lua::RuntimeError, "deep") { lua.eval("each(function() return each(fail) end)", "=chunk") }
+      error.cause.should be_a ArgumentError
+      error.traceback.to_s.should start_with "stack traceback:\n\t[C]: in function 'fail'\n\t[C]: in global 'each'"
+    end
+
+    it "keeps the traceback when a __close method calls back" do
+      lua = nesting_state
+      error = expect_raises(Lua::RuntimeError, "chunk:2: boom") { lua.eval(<<-LUA, "=chunk") }
+        local x <close> = setmetatable({}, {__close = function() each(function() end) end})
+        error("boom")
+        LUA
+      error.traceback.should_not be_nil
+    end
+
+    it "applies limits set from the proc to the rest of the call" do
+      lua = nesting_state
+      lua["limit"] = ->(n : Int64) { lua.instruction_limit = n; nil }
+      expect_raises(Lua::LimitError, "instruction limit exceeded") { lua.eval("limit(1000) while true do end") }
+      lua.instruction_limit = nil
+      lua["guarded"] = ->(f : Lua::Value) do
+        lua.instruction_limit = 100
+        begin
+          lua.call(f)
+        rescue Lua::LimitError
+        end
+        lua.instruction_limit = nil
+        "stopped"
+      end
+      lua.eval("return guarded(function() while true do end end)").should eq "stopped"
+    end
+
+    it "counts nested calls and coroutines toward one C stack" do
+      lua = nesting_state
+      lua.eval(<<-LUA, as: Tuple(Bool, Bool)).should eq({false, true})
+        local function level()
+          return coroutine.wrap(function() return each(level) end)()
+        end
+        local ok, err = pcall(level)
+        return ok, tostring(err):find("stack overflow") ~= nil
+        LUA
+    end
+
+    it "counts the nesting of code it loads toward the C stack" do
+      lua = nesting_state
+      lua.eval(<<-LUA, as: Tuple(Bool, String)).should eq({true, "C stack overflow"})
+        local code = "return " .. string.rep("(", 150) .. "1" .. string.rep(")", 150)
+        local function nest(n, f)
+          if n == 0 then return f() end
+          return each(function() return nest(n - 1, f) end)
+        end
+        local top = load(code) ~= nil
+        local err = nest(60, function() return select(2, load(code)) end)
+        return top, err:match("C stack overflow")
+        LUA
+    end
+  end
+end
+
+# Returns a state whose global `each` calls a function from Crystal and
+# returns its first result.
+private def nesting_state(libraries = Lua::Library::Sandbox) : Lua::State
+  lua = Lua::State.new(libraries)
+  lua["each"] = ->(f : Lua::Value) { lua.call(f).first? }
+  lua
 end

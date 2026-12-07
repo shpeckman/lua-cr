@@ -100,13 +100,12 @@ module Lua
 
     # Returns the exception to raise for a call that failed with the error
     # object *value* and *status*.
-    private def failure(value : Value, status : Status) : RuntimeError
-      if (host = @host_failure) && value.is_a?(Str) && host[0].same?(value)
-        @host_failure = nil
-        RuntimeError.new(value, cause: host[1])
-      else
-        RuntimeError.new(value, status)
+    private def failure(value : Value, status : Status, traceback : String?, host : {Str, Exception}?, *, handled : Bool) : RuntimeError
+      if message = @limit_hit
+        return LimitError.new(Str.new(message), Status::ERRRUN, traceback, handled: handled)
       end
+      cause = host[1] if host && value.is_a?(Str) && host[0].same?(value)
+      RuntimeError.new(value, status, traceback, cause, handled)
     end
   end
 end

@@ -33,7 +33,10 @@ Needs Crystal >= 1.22. No other dependencies.
   `as: Tuple(A, B)` takes several results. `#[]=` and `#call` args take any
   convertible Crystal value.
 - `#instruction_limit=`, `#time_limit=` — per-`eval`/`call` budgets; `nil`
-  removes.
+  removes. Set from a proc mid-call, they apply to the rest of that call.
+- `#call`/`#eval` inside a proc act like `lua_call`: same coroutine, shared
+  limits and C stack, errors pass through (message handler and `__close`
+  run first; `#cause` and `#traceback` kept).
 - `#memory_limit=` — bytes all values of the state may take (estimate, may
   overshoot by 1/8); `nil` removes. Stays exceeded until the state holds
   less: free globals before the next call.

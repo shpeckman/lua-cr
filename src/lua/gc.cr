@@ -504,12 +504,14 @@ module Lua
     def memory_limit=(limit : Int) : Int
       @memory_limit = limit.to_i64
       @memory_check_at = 0_u64
+      limits_changed(MEMORY_LIMIT_MESSAGE)
       limit
     end
 
     # :ditto:
     def memory_limit=(limit : Nil) : Nil
       @memory_limit = nil
+      limits_changed(MEMORY_LIMIT_MESSAGE)
     end
 
     # Raises an error in *co* when the state, with *extra* bytes about to be

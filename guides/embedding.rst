@@ -135,3 +135,8 @@ types:
   exception message (no position), which ``pcall`` catches. Uncaught, it
   reaches the host as a ``Lua::RuntimeError`` whose ``#cause`` is the
   exception.
+- A proc may call Lua back with ``State#call`` or ``#eval``. As ``lua_call``
+  does in C, the call runs in the coroutine that called the proc, under
+  the limits of the running call, and its errors pass through: Lua's
+  message handler and ``__close`` methods have run when the proc sees the
+  ``Lua::RuntimeError``. Lua code cannot yield across the proc.

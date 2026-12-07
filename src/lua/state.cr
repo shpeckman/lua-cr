@@ -90,16 +90,16 @@ module Lua
     getter time_limit : Time::Span? = nil
     @instructions_left = 0_i64
     @deadline = Time.instant
-    @clock = 0
+    @clock = CLOCK_INTERVAL
     # Library steps left before they count as instructions.
     @work_left = WORK_STEPS
     # Message of the limit the running call exceeded.
     @limit_hit : String? = nil
     # Whether `load` in Lua accepts binary chunks.
     @binary_chunks : Bool
-    # Calls from Crystal in progress.
-    @depth = 0
-    # Traceback of the last error that reached `#call`.
+    # Coroutine running Lua code; `nil` when no call from Crystal runs.
+    @running : Coroutine? = nil
+    # Traceback the message handler of the outermost `#call` recorded.
     protected setter last_traceback : String? = nil
 
     private enum WarnMode
@@ -130,14 +130,20 @@ module Lua
     # Pattern matching and sorting count their steps; other library
     # functions written in Crystal, such as `string.rep`, count as one
     # instruction.
+    #
+    # Set from a proc while a call runs, the limit applies to the rest of
+    # that call, counted from then.
     def instruction_limit=(limit : Int) : Int
       @instruction_limit = limit.to_i64
+      @instructions_left = limit.to_i64
+      limits_changed(INSTRUCTION_LIMIT_MESSAGE)
       limit
     end
 
     # :ditto:
     def instruction_limit=(limit : Nil) : Nil
       @instruction_limit = nil
+      limits_changed(INSTRUCTION_LIMIT_MESSAGE)
     end
 
     # Limits each `#call` and `#eval` to *limit* of running time; `nil`
@@ -146,8 +152,15 @@ module Lua
     # Exceeding the limit raises `LimitError`. The time is checked between
     # VM instructions and during pattern matching and sorting; other library
     # functions written in Crystal finish before the limit applies.
+    #
+    # Set from a proc while a call runs, the limit applies to the rest of
+    # that call, counted from then.
     def time_limit=(limit : Time::Span?) : Time::Span?
       @time_limit = limit
+      @deadline = Time.instant + limit if limit
+      @clock = CLOCK_INTERVAL
+      limits_changed(TIME_LIMIT_MESSAGE)
+      limit
     end
 
     # Returns the global variable *name*, without metamethods.
@@ -178,42 +191,53 @@ module Lua
     # Calls *function* with *args* and returns all its results.
     #
     # Raises `RuntimeError` when the call fails, `LimitError` when it exceeds
-    # `#instruction_limit` or `#time_limit`.
+    # `#instruction_limit`, `#time_limit` or `#memory_limit`.
+    #
+    # Called from a proc that Lua code called, the call runs in the
+    # coroutine that called the proc and shares the limits of the running
+    # call, as `lua_call` does in C: Lua's message handler and the `__close`
+    # methods of the call have run when the error reaches the proc.
     def call(function : Value, *args) : Array(Value)
       values = args.map(&.to_lua(self))
-      co = main
+      outer = @running
+      co = outer || main
       base = co.top
       co.check_stack(args.size + 2)
-      co.push TRACEBACK_HANDLER
+      # The outermost call records the traceback where an error is raised;
+      # a nested one keeps the message handler of the running code.
+      co.push TRACEBACK_HANDLER unless outer
       func = co.top
       co.push function
       values.each { |arg| co.push arg }
       ci = co.ci
       ci.top = co.top if ci.top < co.top
-      start_limits if @depth == 0
-      @depth += 1
+      handler = outer ? co.errfunc : base
+      unless outer
+        start_limits
+        run_on(co)
+      end
+      # A nested call restores the traceback it found: the one it records
+      # travels with its error and is recorded again when the error reaches
+      # the running code (see `Coroutine#catch_error`).
+      traceback = @last_traceback
       begin
-        status = co.pcall(func, base) { co.call_noyield(func, MULTRET) }
+        status = co.pcall(func, handler) { co.call_noyield(func, MULTRET) }
       ensure
-        @depth -= 1
+        run_on(nil) unless outer
       end
-      traceback, @last_traceback = @last_traceback, nil
+      recorded, @last_traceback = @last_traceback, (traceback if outer)
+      recorded = nil if recorded.same?(traceback)
+      host = @host_failure
+      @host_failure = nil unless outer
+      error = co.stack[func]
       # A limit hit inside a `pcall` that ended the chunk fails the call too.
-      if message = @limit_hit
-        co.top = base
-        raise LimitError.new(Str.new(message), traceback)
-      end
-      if status.ok?
+      if status.ok? && @limit_hit.nil?
         results = Array(Value).new(co.top - func) { |i| co.stack[func + i] }
         co.top = base
-        results
-      else
-        error = co.stack[func]
-        co.top = base
-        ex = failure(error, status)
-        ex.traceback = traceback
-        raise ex
+        return results
       end
+      co.top = base
+      raise failure(error, status, recorded, host, handled: !outer.nil?)
     end
 
     # Runs *source* as a chunk and returns its first result, or `nil`.
@@ -251,7 +275,23 @@ module Lua
       @deadline = Time.instant + (@time_limit || Time::Span.zero)
       @clock = CLOCK_INTERVAL
       @work_left = WORK_STEPS
-      main.limit_checks = limited?
+    end
+
+    # Applies a limit set while a call runs: the running coroutine checks
+    # the limits only when one is set, and the error of the limit set
+    # again, *message*, no longer repeats.
+    private def limits_changed(message : String) : Nil
+      @limit_hit = nil if @limit_hit.same?(message)
+      @running.try &.limit_checks = limited?
+    end
+
+    # Makes *co* the coroutine running Lua code, checking the limits when
+    # one is set; returns the coroutine that ran before.
+    protected def run_on(co : Coroutine?) : Coroutine?
+      outer = @running
+      @running = co
+      co.limit_checks = limited? if co
+      outer
     end
 
     # Raises an error in *co* when the running call exceeded a limit; once
@@ -309,12 +349,24 @@ module Lua
       closure = if binary
                   Undump.new(source, chunkname, reader).load
                 else
-                  Closure.new(Compiler.compile(source, chunkname, reader))
+                  Closure.new(compile(source, chunkname, reader))
                 end
       upvals = closure.upvals
       closure.proto.upvalues.size.times { |i| upvals[i] = UpVal.new }
       upvals[0].set(env) if closure.proto.upvalues.size > 0
       closure
+    end
+
+    # Compiles Lua text; the nesting of the parser counts toward the C
+    # calls of the running coroutine, so that nested loads share one limit.
+    private def compile(source : Bytes, chunkname : Str, reader : Proc(Bytes?)?) : Proto
+      co = @running || main
+      ccalls = co.n_ccalls
+      begin
+        Compiler.compile(source, chunkname, co, reader)
+      ensure
+        co.n_ccalls = ccalls
+      end
     end
 
     # Sets *library* as global *name* and in the loaded-modules table

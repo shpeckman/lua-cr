@@ -13,11 +13,12 @@ module Lua
   private module Compiler
     # Returns the prototype of the main function of the chunk named
     # *chunkname* whose text is *source* followed by the pieces *reader*
-    # returns until it returns `nil` or an empty piece.
+    # returns until it returns `nil` or an empty piece. Nested constructs
+    # count toward the C calls of *co*, the running coroutine.
     #
     # Raises `SyntaxError` when the text is not valid Lua.
-    def self.compile(source : Bytes, chunkname : Str, reader : Proc(Bytes?)? = nil) : Proto
-      Parser.parse(source, chunkname, reader)
+    def self.compile(source : Bytes, chunkname : Str, co : Coroutine, reader : Proc(Bytes?)? = nil) : Proto
+      Parser.parse(source, chunkname, co, reader)
     end
   end
 end

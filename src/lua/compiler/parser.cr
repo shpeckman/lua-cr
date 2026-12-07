@@ -47,15 +47,15 @@ module Lua
     # Recursive-descent parser generating code on the fly (lparser.c).
     class Parser
       @fs : FuncState? = nil
-      # Nesting depth of syntactical constructs ('nCcalls').
-      @nccalls = 0
 
-      def initialize(@ls : Lexer)
+      # Nested syntactical constructs count as C calls of *co* ('nCcalls').
+      def initialize(@ls : Lexer, @co : Coroutine)
       end
 
-      # Returns the main function of the chunk ('luaY_parser').
-      def self.parse(source : Bytes, chunkname : Str, reader : Proc(Bytes?)? = nil) : Proto
-        new(Lexer.new(source, chunkname, Dyndata.new, reader)).main_func
+      # Returns the main function of the chunk ('luaY_parser'), loaded while
+      # *co* runs.
+      def self.parse(source : Bytes, chunkname : Str, co : Coroutine, reader : Proc(Bytes?)? = nil) : Proto
+        new(Lexer.new(source, chunkname, Dyndata.new, reader), co).main_func
       end
 
       private def fs : FuncState
@@ -118,13 +118,13 @@ module Lua
 
       # Enters a nested syntactical construct, enforcing the nesting limit ('enterlevel').
       private def enter_level : Nil
-        @nccalls += 1
-        raise SyntaxError.new("C stack overflow") if @nccalls >= MAXCCALLS
+        @co.n_ccalls += 1
+        raise SyntaxError.new("C stack overflow") if @co.c_calls >= MAXCCALLS
       end
 
       # Leaves a nested syntactical construct ('leavelevel').
       private def leave_level : Nil
-        @nccalls -= 1
+        @co.n_ccalls -= 1
       end
 
       # Registers local variable *varname* for debug information and returns its index ('registerlocalvar').
