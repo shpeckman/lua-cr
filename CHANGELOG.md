@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.16 (2026-12-07)
+
+### Added
+
+- `lua-cr` executable target: a standalone interpreter with the options
+  of the reference `lua`, without the REPL.
+- Benchmarks: Are We Fast Yet, a Benchmarks Game subset, library and
+  embedding micro benchmarks, run in separate pinned processes with
+  median, spread, allocation and collector figures and ratios to Lua 5.5.1
+  and LuaJIT; `make bench`, `bench-ref`, `bench-release`, `bench-compare`
+  and `bench-sizes`, results per release in `bench/results/`.
+- Profiling targets: `make profile-cpu` (perf), `profile-alloc`
+  (heaptrack on a build without collector), `profile-gc` (collector
+  trace summary) and `profile-pages` (massif).
+
+### Removed
+
+- `bench/bench_helper.cr` and `bench/lua/array_bench.cr`, replaced by the
+  `tables` benchmark and `make bench-sizes`.
+
 ## 0.1.15 (2026-12-07)
 
 ### Added

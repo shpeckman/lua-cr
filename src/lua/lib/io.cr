@@ -662,7 +662,8 @@ module Lua
                 when 'l' then success = read_line(co, s, true)
                 when 'L' then success = read_line(co, s, false)
                 when 'a'
-                  s.read(co, b = IO::Memory.new, UInt64::MAX)
+                  b = IO::Memory.new
+                  s.read(co, b, UInt64::MAX)
                   co.push StrLib.result(b)
                 else
                   co.arg_error(n, "invalid format")

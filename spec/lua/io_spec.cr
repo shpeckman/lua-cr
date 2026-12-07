@@ -138,7 +138,8 @@ end
 
 describe Lua::FileSystem::Host do
   it "confines paths to its root" do
-    Dir.mkdir_p(root = File.tempname("lua-fs"))
+    root = File.tempname("lua-fs")
+    Dir.mkdir_p(root)
     begin
       File.write(File.join(root, "in.txt"), "in")
       lua = Lua::State.new
@@ -151,7 +152,8 @@ describe Lua::FileSystem::Host do
   end
 
   it "refuses writes when read only" do
-    Dir.mkdir_p(root = File.tempname("lua-fs"))
+    root = File.tempname("lua-fs")
+    Dir.mkdir_p(root)
     begin
       File.write(File.join(root, "in.txt"), "in")
       lua = Lua::State.new

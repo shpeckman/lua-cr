@@ -45,7 +45,7 @@ module Lua
 
       @root : String?
 
-      def initialize(root : String | Path | Nil = nil, *, @read_only : Bool = false)
+      def initialize(root : String | Path? = nil, *, @read_only : Bool = false)
         @root = root.try { |r| File.realpath(r.to_s) }
       end
 
@@ -86,9 +86,10 @@ module Lua
       private def resolve(path : String) : String
         root = @root || return path
         full = File.join(root, Path.posix("/", path).normalize.to_s)
+        parent = File.dirname(full)
         real = if File.info?(full, follow_symlinks: false)
                  File.realpath(full) rescue FileSystem.fail(Errno::EACCES, path)
-               elsif File.directory?(parent = File.dirname(full))
+               elsif File.directory?(parent)
                  File.join(File.realpath(parent), File.basename(full))
                else
                  return full

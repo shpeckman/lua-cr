@@ -18,6 +18,15 @@ require "lua-cr"
 
 Needs Crystal >= 1.22. No other dependencies.
 
+## Command line
+
+`shards build --release lua-cr` builds `bin/lua-cr`: the reference `lua` options
+(`-e`, `-l`, `-v`, `-W`, `--`, `-`, `script args`) without the REPL. All
+libraries, host files, process environment; `require` searches
+`LUA_PATH_5_5` or `LUA_PATH` (default `./?.lua;./?/init.lua`). Errors print
+`lua-cr: message` and a traceback, exit status 1; `os.exit(n)` exits with
+*n*.
+
 ## Entry points
 
 - `Lua::State.new(libraries = Lua::Library::Sandbox)` — interpreter. Flags:

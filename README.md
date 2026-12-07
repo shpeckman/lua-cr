@@ -39,6 +39,25 @@ rescue ex : Lua::RuntimeError
 end
 ```
 
+## Command line
+
+`shards build --release lua-cr` builds `bin/lua-cr`, a standalone interpreter that
+takes the options of the reference `lua` except its interactive mode:
+
+```sh
+bin/lua-cr [-e stat] [-l mod] [-v] [-W] [script [args]]
+```
+
+It opens every library, reads and writes the host's files, reads the
+process environment and finds modules through `LUA_PATH_5_5` or
+`LUA_PATH` (default `./?.lua;./?/init.lua`).
+
+## Performance
+
+Measurements of each release against Lua 5.5.1 and LuaJIT live in
+`bench/results/`; `bench/README.md` describes the benchmarks and how to
+run and profile them.
+
 ## Guides
 
 - [The state](guides/state.rst): running code, globals and chunk names.

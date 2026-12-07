@@ -7,3 +7,4 @@
 shard.lock
 shard.override.yml
 /.lua-tests/
+/.bench/
