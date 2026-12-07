@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.18 (2026-12-07)
+
+### Added
+
+- Benchmark results of 0.1.17 in `bench/results/0.1.17.json`.
+
 ## 0.1.17 (2026-12-07)
 
 ### Added
