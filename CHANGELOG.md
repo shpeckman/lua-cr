@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.6 (2026-12-07)
+
+### Changed
+
+- CI runs the official Lua 5.5.1 test suite (`make official`) and ameba
+  (`make lint`) on the latest Crystal release.
+- ameba is a development dependency: `make lint` installs and builds it
+  into `bin/ameba`.
+
 ## 0.1.4 (2026-12-07)
 
 ### Changed

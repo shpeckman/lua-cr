@@ -31,9 +31,16 @@ $(LUA_TESTS):
 format:             ## Format sources and specs
 	crystal tool format src spec
 
-lint:               ## Check formatting and run ameba
+lint: bin/ameba     ## Check formatting and run ameba
 	crystal tool format --check src spec
-	ameba src spec
+	bin/ameba src spec
+
+bin/ameba: lib/ameba
+	mkdir -p bin
+	crystal build -o $@ lib/ameba/bin/ameba.cr
+
+lib/ameba:
+	shards install
 
 docs:               ## Generate API docs into docs/
 	crystal docs

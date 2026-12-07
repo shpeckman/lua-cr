@@ -26,11 +26,38 @@ jobs:
         with:
           crystal: ${{ matrix.crystal }}
 
-      - name: Check formatting
-        run: crystal tool format --check src spec
-
       - name: Run specs
         run: crystal spec
 
       - name: Build docs
         run: crystal docs
+
+  lint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download source
+        uses: actions/checkout@v7
+
+      - name: Install Crystal
+        uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+
+      - name: Check formatting and run ameba
+        run: make lint
+
+  official:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download source
+        uses: actions/checkout@v7
+
+      - name: Install Crystal
+        uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+
+      - name: Run the official Lua 5.5.1 test suite
+        run: make official
