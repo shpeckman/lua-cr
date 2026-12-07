@@ -71,6 +71,20 @@ module Lua
       @top = ci.top
     end
 
+    # Collects garbage when due, after an instruction that allocated; the
+    # stack below *top*, the current top by default, holds the live values
+    # of the call ('checkGC').
+    private macro vm_check_gc(top = nil)
+      if @state.gc_tick?
+        ci.savedpc = pc
+        {% if top %}
+          @top = {{ top }}
+        {% end %}
+        @state.gc_check(self)
+        @top = ci.top
+      end
+    end
+
     # Order comparison of registers A and B ('op_order').
     private macro vm_order(iop, slow)
       va = @stack[base + Instr.a(i)]
@@ -234,6 +248,7 @@ module Lua
             pc += 1
             vm_save
             @stack[ra] = Table.new(c, b)
+            vm_check_gc(ra + 1)
           when .self?
             rb = base + Instr.b(i)
             t = @stack[rb]
@@ -352,6 +367,7 @@ module Lua
             @top = ra + n
             ci.savedpc = pc
             concat(n)
+            vm_check_gc
           when .close?
             vm_save
             close(ra, Status::OK, true)
@@ -539,6 +555,7 @@ module Lua
           when .closure?
             vm_save
             push_closure(proto.p[Instr.bx(i)], upvals, base, ra)
+            vm_check_gc(ra + 1)
           when .vararg?
             vm_save
             get_varargs(ci, ra, Instr.c(i) - 1, Instr.k?(i) ? Instr.b(i) : -1)

@@ -61,7 +61,8 @@ end
   available yet.
 - Binary chunks are not verified, so `load` in Lua refuses them unless the
   state has `Lua::Library::BinaryChunks`; `State#load` always accepts them.
-- Weak tables are strong and `__gc` finalizers never run.
+- The collector only sees values reachable from Lua: a value held only by
+  Crystal code can be cleared from weak tables, and its `__gc` can run.
 
 ## License
 

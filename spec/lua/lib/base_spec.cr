@@ -93,4 +93,88 @@ describe "basic functions" do
     run("return collectgarbage('generational'), collectgarbage('incremental')").should eq ["incremental", "generational"]
     run("return collectgarbage('param', 'pause', 300), collectgarbage('param', 'pause')").should eq [250, 300]
   end
+
+  it "clears weak tables" do
+    run(<<-LUA).should eq [1, 2, 1, 1]
+      local k = setmetatable({}, {__mode = "k"})
+      local v = setmetatable({}, {__mode = "v"})
+      local kv = setmetatable({}, {__mode = "kv"})
+      local keep = {}
+      k[{}] = 1; k[keep] = 2
+      v[1] = {}; v[2] = keep; v.s = "strings are values"
+      kv[{}] = keep; kv[keep] = keep
+      collectgarbage()
+      local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
+      return count(k), count(v), count(kv), k[keep] // 2
+      LUA
+  end
+
+  it "keeps ephemeron values alive only through their keys" do
+    run(<<-LUA).should eq [true, 0]
+      local e = setmetatable({}, {__mode = "k"})
+      local key = {}
+      e[key] = {key}        -- the value refers to its own key
+      local lost = {}
+      e[lost] = {lost}
+      lost = nil
+      collectgarbage()
+      local n = 0 for k in pairs(e) do if k ~= key then n = n + 1 end end
+      return e[key][1] == key, n
+      LUA
+  end
+
+  it "calls __gc on unreachable objects, newest first" do
+    run(<<-LUA).should eq ["b a", "b a"]
+      local order = {}
+      setmetatable({}, {__gc = function() order[#order + 1] = "a" end})
+      setmetatable({}, {__gc = function() order[#order + 1] = "b" end})
+      collectgarbage()
+      local once = table.concat(order, " ")
+      collectgarbage()
+      return once, table.concat(order, " ")
+      LUA
+  end
+
+  it "ignores a __gc field added after setmetatable" do
+    run(<<-LUA).should eq [false]
+      local called = false
+      local mt = {}
+      setmetatable({}, mt)
+      mt.__gc = function() called = true end
+      collectgarbage()
+      return called
+      LUA
+  end
+
+  it "resurrects objects for their finalizers" do
+    run(<<-LUA).should eq [true, 42]
+      local saved
+      setmetatable({x = 42}, {__gc = function(o) saved = o end})
+      collectgarbage()
+      collectgarbage()
+      return saved ~= nil, saved.x
+      LUA
+  end
+
+  it "collects garbage automatically unless stopped" do
+    run(<<-LUA).should eq [false, true]
+      local done = false
+      collectgarbage("stop")
+      setmetatable({}, {__gc = function() done = true end})
+      for i = 1, 200000 do local t = {i} end
+      local stopped = done
+      collectgarbage("restart")
+      repeat local t = {} until done
+      return stopped, done
+      LUA
+  end
+
+  it "fails collectgarbage inside a finalizer" do
+    run(<<-LUA).should eq [nil, -1]
+      local r1, r2
+      setmetatable({}, {__gc = function() r1 = collectgarbage("count"); r2 = collectgarbage("param", "pause") end})
+      collectgarbage()
+      return r1, r2
+      LUA
+  end
 end

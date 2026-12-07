@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.10 (2026-12-07)
+
+### Added
+
+- Weak tables (`__mode` with `k`, `v` or both, ephemerons included) and
+  finalizers (`__gc`, called newest first, errors reported as warnings).
+  Collections are full; they start from `collectgarbage` or automatically
+  after table, closure and concatenation allocations, and are skipped
+  while stopped.
+- The official `gc.lua` and `gengc.lua` tests run in `make official`.
+
+### Changed
+
+- `collectgarbage("count")` estimates the Lua values in use instead of
+  reporting the Crystal heap; `collectgarbage` fails inside a finalizer.
+
 ## 0.1.9 (2026-12-07)
 
 ### Changed

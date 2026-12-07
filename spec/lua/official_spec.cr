@@ -84,19 +84,16 @@ module OfficialSuite
     Case.new("bitwise"),
     Case.new("calls", driver: "assert(f() == deep and deep)"),
     Case.new("closure", skip: [
-      "while x[1] do   -- repeat until GC\n  local a = A..A..A..A  -- create garbage\n  A = A+1\nend",
       %(assert(debug.upvalueid(string.gmatch("x", "x"), 1) ~= nil)),
     ]),
     Case.new("code", strip: true),
     Case.new("constructs"),
-    Case.new("coroutine", skip: ["assert(C[1] == undef)"]),
+    Case.new("coroutine"),
     Case.new("cstack"),
     Case.new("db", skip: [
       "assert(getmetatable(debug.getregistry()._HOOKKEY).__mode == 'k')",
       %(assert(debug.getupvalue(string.gmatch("x", "x"), 1) == "")),
       "assert(t.isvararg == true and t.nparams == 0 and t.nups > 0)",
-      "repeat local a = {} until name",
-      %(assert(name == "__gc")),
     ]),
     Case.new("errors", skip: [
       "checkmessage([[\n  -- create light udata\n  local x = D.upvalueid(function () return debug end, 1)\n  D.setuservalue(x, {})\n]], \"light userdata\")",
@@ -105,6 +102,8 @@ module OfficialSuite
       "checkmessage(\"getmetatable(io.stdin).__gc()\", \"no value\")",
     ]),
     Case.new("events", driver: "assert(f() == 12)"),
+    Case.new("gc"),
+    Case.new("gengc"),
     Case.new("goto", strip: true),
     Case.new("literals"),
     Case.new("locals", driver: "assert(f() == 5)"),
@@ -124,8 +123,6 @@ module OfficialSuite
   EXCLUDED = {
     "attrib" => "tests the package library",
     "files"  => "tests the io and os libraries",
-    "gc"     => "tests weak tables and finalizers",
-    "gengc"  => "tests weak tables and generational collection",
     "heavy"  => "allocates gigabytes; not part of all.lua",
     "main"   => "tests the standalone interpreter",
   }

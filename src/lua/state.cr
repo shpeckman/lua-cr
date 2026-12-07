@@ -33,8 +33,6 @@ module Lua
     private LOADED_G_KEY  = Str.new("_G")
     private LOADED_KEY    = Str.new("_LOADED")
     private GLOBAL_PREFIX = "_G."
-    # Default collector parameters, in `collectgarbage("param")` order.
-    private GC_DEFAULTS = {20, 50, 70, 250, 200, 200 * 48}
     # Standard libraries, in 'linit.c' order.
     private LIBRARIES = {
       {Library::Base, Lib::Base},
@@ -65,11 +63,6 @@ module Lua
     # number, string, function and thread.
     @type_metatables = StaticArray(Table?, 6).new(nil)
     @warn_mode = WarnMode::Off
-    # Collector bookkeeping reported by `collectgarbage`; Crystal's own
-    # collector does the work.
-    protected property? gc_stopped : Bool = false
-    protected property? gc_generational : Bool = false
-    @gc_params = StaticArray(UInt8, 6).new(0_u8)
 
     # Returns the maximum number of VM instructions a `#call` or `#eval` may
     # run, or `nil` for no limit.
@@ -106,7 +99,6 @@ module Lua
       @globals = Table.new
       @loaded = Table.new
       @loaded.set(LOADED_G_KEY, @globals)
-      GC_DEFAULTS.each_with_index { |v, i| @gc_params[i] = State.code_param(v.to_u32) }
       LIBRARIES.each { |flag, library| library.open(self) if libraries.includes?(flag) }
     end
 
@@ -363,14 +355,6 @@ module Lua
         STDERR.flush
         @warn_mode = WarnMode::On
       end
-    end
-
-    # Returns collector parameter *index* and sets it to *value* unless
-    # negative (`LUA_GCPARAM`).
-    protected def gc_param(index : Int32, value : Int64) : Int64
-      old = State.apply_param(@gc_params[index], 100_i64)
-      @gc_params[index] = State.code_param(value.to_u32!) if value >= 0
-      old
     end
 
     # Encodes a percentage as a floating-point byte ('luaO_codeparam').

@@ -97,7 +97,9 @@ Guides: `guides/embedding.rst` (conversion rules), `guides/exposing.rst`.
 - Binary chunks are not verified, so `load` in Lua refuses them unless the
   state has `Lua::Library::BinaryChunks`: `attempt to load a binary chunk
   (binary chunks are disabled)`. `State#load` always accepts them.
-- Weak tables are strong; `__gc` never runs.
+- Collections only see values reachable from Lua: keep values held by
+  Crystal in a global or table, or weak tables may drop them and `__gc` may
+  run on them.
 - `math.random` is seeded randomly per state; use `math.randomseed(n)` for
   reproducible runs.
 - `print` → `STDOUT`; `warn` → `STDERR`, off until `warn("@on")`.

@@ -163,7 +163,8 @@ module Lua
         unless co.meta_field(t, METATABLE_KEY).nil?
           co.error("cannot change a protected metatable")
         end
-        t.metatable = mt.as(Table?)
+        t.metatable = mt = mt.as(Table?)
+        co.state.check_finalizer(t, mt)
         co.set_top(1)
         1
       end
@@ -202,7 +203,13 @@ module Lua
 
       def self.b_collectgarbage(co : Coroutine) : Int32
         state = co.state
-        case option = co.check_option(1, "collect", GC_OPTIONS)
+        option = co.check_option(1, "collect", GC_OPTIONS)
+        if state.gc_finalizing?
+          # Inside a finalizer every option fails ('GCSTPGC').
+          co.push option == 8 ? -1_i64 : nil
+          return 1
+        end
+        case option
         when 0
           state.gc_stopped = true
           co.push 0_i64
@@ -210,15 +217,13 @@ module Lua
           state.gc_stopped = false
           co.push 0_i64
         when 2
+          state.collect_garbage(co)
           GC.collect
           co.push 0_i64
         when 3
-          stats = GC.stats
-          co.push (stats.heap_size - stats.free_bytes).to_f64 / 1024
+          co.push state.gc_count
         when 4
-          co.opt_integer(2, 0)
-          GC.collect
-          co.push true
+          co.push state.gc_step(co, co.opt_integer(2, 0))
         when 5
           co.push !state.gc_stopped?
         when 6, 7

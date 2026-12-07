@@ -82,9 +82,11 @@ module Lua
         co.arg_type_error(2, "nil or table") if co.none?(2) || !(mt.nil? || mt.is_a?(Table))
         mt = mt.as(Table?)
         case v = co.arg(1)
-        when Table    then v.metatable = mt
-        when Userdata then v.metatable = mt
-        else               co.state.set_type_metatable(v, mt)
+        when Table, Userdata
+          v.metatable = mt
+          co.state.check_finalizer(v, mt)
+        else
+          co.state.set_type_metatable(v, mt)
         end
         co.set_top(1)
         1

@@ -47,12 +47,19 @@ Differences from reference Lua
 
 - ``dofile``, ``loadfile`` and ``require`` are absent: Lua code cannot read
   files.
-- ``collectgarbage`` reports and stores its settings, but Crystal's
-  collector does the work: ``"collect"`` and ``"step"`` run a full
-  collection, ``"count"`` returns the heap in use in KiB, and the other
-  options have no effect on collection. The default mode is incremental.
-- Weak tables (``__mode``) hold their keys and values strongly, and
-  finalizers (``__gc``) never run.
+- Collections are full, never incremental: ``"collect"`` runs one, as
+  does ``"step"`` once its work adds up to the memory in use (every step in
+  generational mode), and an automatic one starts after the process
+  allocated about ``pause`` percent of what the last collection found
+  live. A collection clears weak tables (``__mode``) and calls finalizers
+  (``__gc``); Crystal's collector then frees the memory. ``"count"``
+  estimates the KiB of Lua values reachable at the last collection plus
+  the bytes the process allocated since. The parameters other than
+  ``pause`` and ``stepsize`` have no effect.
+- A collection only sees values reachable from Lua (globals, registry,
+  coroutine stacks, metatables): a value held only by Crystal code can be
+  cleared from weak tables, and its ``__gc`` can run while Crystal still
+  uses it.
 - ``print`` writes to ``STDOUT``; ``warn`` (after ``warn("@on")``) writes to
   ``STDERR``.
 - ``string.upper``, ``string.lower`` and the pattern character classes use
