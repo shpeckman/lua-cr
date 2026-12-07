@@ -78,6 +78,7 @@ module Lua
         sizerest = co.opt_integer(2, 0_i64).to_u64!
         co.arg_error(1, "out of range") unless sizeseq <= Int32::MAX
         co.arg_error(2, "out of range") unless sizerest <= Int32::MAX
+        co.state.check_memory(co, Table.byte_size(sizeseq, sizerest))
         co.push Table.new(sizeseq, sizerest)
         1
       end
@@ -177,6 +178,7 @@ module Lua
         while i < last
           add_field(co, buf, t, i)
           buf.write sep
+          co.state.check_memory(co, buf.bytesize)
           i &+= 1
         end
         add_field(co, buf, t, i) if i == last # last value, unless the interval is empty

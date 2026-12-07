@@ -34,8 +34,11 @@ module Lua
   # A function implemented in Crystal ('CClosure').
   private class NativeFunction < Function
     getter body : NativeProc
+    # Lua values the body captured, which keep them reachable for
+    # `State#memory_limit` as the upvalues of a 'CClosure' would.
+    @refs : Array(Value)?
 
-    def initialize(@body : NativeProc)
+    def initialize(@body : NativeProc, @refs : Array(Value)? = nil)
     end
   end
 

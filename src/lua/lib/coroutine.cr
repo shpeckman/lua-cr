@@ -122,7 +122,7 @@ module Lua
         f = l.check_function(1)
         co = l.new_thread
         co.push f
-        l.push NativeFunction.new(->(caller : Coroutine) { aux_wrap(caller, co) })
+        l.push NativeFunction.new(->(caller : Coroutine) { aux_wrap(caller, co) }, [co] of Value)
         1
       end
 

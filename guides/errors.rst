@@ -15,7 +15,7 @@ usable after any of them.
    * - ``Lua::RuntimeError``
      - running Lua code fails
    * - ``Lua::LimitError``
-     - an `execution limit <sandboxing.rst>`_ is exceeded; a
+     - a `memory or execution limit <sandboxing.rst>`_ is exceeded; a
        ``RuntimeError``
    * - ``Lua::ConversionError``
      - a value does not convert (see `Embedding <embedding.rst>`_)
@@ -80,9 +80,10 @@ modulo by zero ``attempt to perform 'n%0'``, as in reference Lua.
 Limit errors
 ------------
 
-``Lua::LimitError`` has the message ``instruction limit exceeded`` or
-``time limit exceeded``. ``pcall`` and ``xpcall`` in Lua cannot catch it.
-Since it is a ``RuntimeError``, rescue it first:
+``Lua::LimitError`` has the message ``instruction limit exceeded``,
+``time limit exceeded`` or ``memory limit exceeded``. ``pcall`` and
+``xpcall`` in Lua cannot catch it. Since it is a ``RuntimeError``, rescue
+it first:
 
 .. code-block:: crystal
 

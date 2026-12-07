@@ -363,6 +363,15 @@ module Lua
       1 << @lsizenode
     end
 
+    # Returns the bytes of the parts of a table with *narray* array slots
+    # and room for *nhash* hash entries. A hash part too large to create
+    # counts as empty, so that `.new` reports the overflow.
+    protected def self.byte_size(narray : Int, nhash : Int) : Int64
+      lsize = nhash > 0 ? Numbers.ceil_log2(nhash.to_u32) : 0
+      nodes = nhash > 0 && lsize <= MAXHBITS ? 1_i64 << lsize : 0_i64
+      instance_sizeof(Table).to_i64 + narray.to_i64 * SLOT_SIZE + nodes * sizeof(Node)
+    end
+
     # 'setnodevector'
     private def alloc_nodes(size : UInt32) : Nil
       if size == 0

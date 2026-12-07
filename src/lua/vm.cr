@@ -798,6 +798,7 @@ module Lua
             tl += l
             n += 1
           end
+          @state.check_memory(self, tl)
           buf = Bytes.new(tl)
           pos = 0
           j = n

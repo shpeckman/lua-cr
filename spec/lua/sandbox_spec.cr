@@ -79,6 +79,65 @@ describe Lua::State do
     end
   end
 
+  describe "#memory_limit=" do
+    it "stops a table that grows past the limit" do
+      lua = Lua::State.new
+      lua.memory_limit = 1_000_000
+      expect_raises(Lua::LimitError, "memory limit exceeded") do
+        lua.eval("local t = {} for i = 1, 1e7 do t[i] = {} end")
+      end
+    end
+
+    it "stops large strings before they are allocated" do
+      lua = Lua::State.new
+      lua.memory_limit = 1_000_000
+      expect_raises(Lua::LimitError, "memory limit exceeded") { lua.eval("return string.rep('x', 1e9)") }
+      expect_raises(Lua::LimitError, "memory limit exceeded") { lua.eval("local s = 'x' while true do s = s .. s end") }
+      expect_raises(Lua::LimitError, "memory limit exceeded") { lua.eval("return table.create(1e8)") }
+    end
+
+    it "cannot be caught by pcall" do
+      lua = Lua::State.new
+      lua.memory_limit = 1_000_000
+      expect_raises(Lua::LimitError, "memory limit exceeded") do
+        lua.eval("pcall(string.rep, 'x', 1e9) return 'caught'")
+      end
+    end
+
+    it "counts what coroutine.wrap and string.gmatch hold" do
+      {"coroutine.wrap(function() return big end)", "string.gmatch(big, 'x')"}.each do |make|
+        lua = Lua::State.new
+        lua.memory_limit = 1_000_000
+        expect_raises(Lua::LimitError, "memory limit exceeded") do
+          lua.eval("held = {} for i = 1, 100 do local big = string.rep('x', 1e5) .. i held[i] = #{make} end")
+        end
+      end
+    end
+
+    it "lets code that frees what it allocates run" do
+      lua = Lua::State.new
+      lua.memory_limit = 1_000_000
+      lua.eval("local n = 0 for i = 1, 1e6 do local t = {i, tostring(i)} n = n + #t end return n").should eq 2_000_000
+    end
+
+    it "keeps the state usable once it holds less" do
+      lua = Lua::State.new
+      lua.memory_limit = 1_000_000
+      expect_raises(Lua::LimitError) { lua.eval("t = {} for i = 1, 1e7 do t[i] = i end") }
+      lua["t"] = nil
+      lua.eval("local s = 0 for i = 1, 1e5 do s = s + i end return s").should eq 5_000_050_000
+    end
+
+    it "is removed with nil" do
+      lua = Lua::State.new
+      lua.memory_limit = 1_000
+      lua.memory_limit.should eq 1_000
+      lua.memory_limit = nil
+      lua.memory_limit.should be_nil
+      lua.eval("return #string.rep('x', 1e6)").should eq 1_000_000
+    end
+  end
+
   describe Lua::RuntimeError do
     it "carries a traceback" do
       lua = Lua::State.new

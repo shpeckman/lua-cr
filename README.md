@@ -45,8 +45,8 @@ end
 - [Values](guides/values.rst): `Lua::Value`, strings, tables and userdata.
 - [Errors](guides/errors.rst): syntax, runtime, limit and conversion errors,
   and tracebacks.
-- [Sandboxing](guides/sandboxing.rst): choosing libraries, execution limits
-  and untrusted code.
+- [Sandboxing](guides/sandboxing.rst): choosing libraries, memory and
+  execution limits and untrusted code.
 - [Embedding](guides/embedding.rst): converting values both ways, custom
   types and Crystal functions.
 - [Exposing classes](guides/exposing.rst): Crystal objects as userdata with
@@ -59,8 +59,8 @@ end
 - A state is not thread-safe: use it from one fiber at a time.
 - The default libraries exclude `debug`; `io`, `os` and `package` are not
   available yet.
-- Memory use cannot be limited, and binary chunks are not verified: see
-  [Sandboxing](guides/sandboxing.rst) before running untrusted code.
+- Binary chunks are not verified: see [Sandboxing](guides/sandboxing.rst)
+  before running untrusted code.
 - Weak tables are strong and `__gc` finalizers never run.
 
 ## License

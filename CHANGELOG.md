@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.8 (2026-12-07)
+
+### Added
+
+- Memory limit (`State#memory_limit=`): a call during which the values
+  reachable from the state grow past the limit raises `Lua::LimitError`
+  with `memory limit exceeded`.
+
 ## 0.1.7 (2026-12-07)
 
 ### Added

@@ -218,7 +218,7 @@ module Lua
 
     # Whether an execution limit is set.
     protected def limited? : Bool
-      !(@instruction_limit.nil? && @time_limit.nil?)
+      !(@instruction_limit.nil? && @time_limit.nil? && @memory_limit.nil?)
     end
 
     # Resets the execution limits for a new call from Crystal.
@@ -246,6 +246,7 @@ module Lua
       if message = @limit_hit
         co.run_error(message)
       end
+      check_memory(co)
     end
 
     # The main coroutine; it cannot yield.

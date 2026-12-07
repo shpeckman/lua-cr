@@ -53,8 +53,8 @@ module Lua
     end
   end
 
-  # Raised when Lua code exceeds `State#instruction_limit` or
-  # `State#time_limit`.
+  # Raised when Lua code exceeds `State#instruction_limit`,
+  # `State#time_limit` or `State#memory_limit`.
   class LimitError < RuntimeError
   end
 

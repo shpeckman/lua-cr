@@ -2,8 +2,8 @@
 Sandboxing
 ==========
 
-A state opens only the libraries you select, and limits how long each call
-may run.
+A state opens only the libraries you select, limits the memory it holds,
+and limits how long each call may run.
 
 .. contents::
    :local:
@@ -73,7 +73,32 @@ catch it: ``pcall`` and ``xpcall`` pass it on. A library function written in
 Crystal, such as ``string.rep``, counts as one instruction and finishes
 before the time limit applies.
 
-Memory use cannot be limited.
+Memory limit
+------------
+
+``memory_limit`` caps the memory the values of a state take, in bytes:
+
+.. code-block:: crystal
+
+   lua.memory_limit = 64 * 1024 * 1024
+   lua.eval("local t = {} while true do t[#t + 1] = {} end") # raises Lua::LimitError
+   lua.memory_limit = nil # no limit
+
+Unlike the execution limits, it covers everything the state holds, not what
+one call does: globals and values set from Crystal count too. A ``#call`` or
+``#eval`` during which the state grows past the limit raises
+``Lua::LimitError`` with the message ``memory limit exceeded``, which Lua
+code cannot catch. Memory that Lua code no longer reaches does not count,
+so code that allocates and drops values runs under a limit far below its
+total allocation. Once a call fails, free memory before the next one, for
+example by clearing globals with ``#[]=``.
+
+The size is an estimate of the Lua values: strings, tables, functions,
+coroutines and userdata. The Crystal objects behind userdata and the memory
+of the host are not counted. The state is measured from time to time, not on
+every allocation, so it can exceed the limit by up to an eighth before the
+error; ``string.rep``, concatenation, ``table.concat``, ``string.gsub`` and
+``table.create`` check before they allocate.
 
 Untrusted code
 --------------

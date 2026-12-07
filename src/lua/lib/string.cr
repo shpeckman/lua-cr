@@ -162,6 +162,7 @@ module Lua
           # The buffer also needs room for a terminating zero.
           co.error("resulting string too large") if total == MAX_SIZE
           too_large_for_memory if total > Int32::MAX
+          co.state.check_memory(co, total)
           r = Bytes.new(total.to_i32)
           src = s.to_slice.to_unsafe
           sp = sep.to_slice.to_unsafe
@@ -703,7 +704,7 @@ module Lua
             src += 1
           end
           0
-        })
+        }, [s, p] of Value)
         co.push(iter)
         1
       end
@@ -788,6 +789,7 @@ module Lua
           if e != -1 && e != lastmatch
             n += 1
             changed = add_value(co, ms, b, sb, s, e, tr, news) || changed
+            co.state.check_memory(co, b.bytesize)
             s = lastmatch = e
           elsif s < srcl
             b.write_byte(sb[s])

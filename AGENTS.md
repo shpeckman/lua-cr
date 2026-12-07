@@ -33,6 +33,9 @@ Needs Crystal >= 1.22. No other dependencies.
   convertible Crystal value.
 - `#instruction_limit=`, `#time_limit=` — per-`eval`/`call` budgets; `nil`
   removes.
+- `#memory_limit=` — bytes all values of the state may take (estimate, may
+  overshoot by 1/8); `nil` removes. Stays exceeded until the state holds
+  less: free globals before the next call.
 - `Lua.type_name(value)`, `Lua.truthy?(value)`.
 
 Chunk names: `"=name"` verbatim, `"@file.lua"` as file, else
@@ -62,7 +65,7 @@ All inherit `Lua::Error`; the state stays usable.
   `#traceback` (`stack traceback:...`), `#cause` (Crystal exception from a
   proc).
 - `Lua::LimitError < RuntimeError` — `instruction limit exceeded` /
-  `time limit exceeded`; `pcall` cannot catch it. Rescue it first.
+  `time limit exceeded` / `memory limit exceeded`; `pcall` cannot catch it. Rescue it first.
 - `Lua::ConversionError` — `number expected, got string at items[2].v`.
 
 Guide: `guides/errors.rst`.
@@ -87,8 +90,9 @@ Guides: `guides/embedding.rst` (conversion rules), `guides/exposing.rst`.
 
 - No `io`, `os`, `package`, `dofile`, `loadfile`, `require`.
 - `debug` only with `Lua::Library::Debug`.
-- No memory limit; Crystal library functions count as one instruction and
-  are not interrupted by `time_limit`.
+- `memory_limit` ignores the Crystal objects behind userdata. Crystal
+  library functions count as one instruction and are not interrupted by
+  `time_limit`.
 - Binary chunks are not verified: for untrusted code force `load` to mode
   `"t"` (`guides/sandboxing.rst`).
 - Weak tables are strong; `__gc` never runs.
