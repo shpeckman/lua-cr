@@ -21,7 +21,7 @@ Needs Crystal >= 1.22. No other dependencies.
 ## Entry points
 
 - `Lua::State.new(libraries = Lua::Library::Sandbox)` — interpreter. Flags:
-  `Base Coroutine Table String Math Debug`; `Sandbox` = all but `Debug`;
+  `Base Coroutine Table String Math Debug Utf8`; `Sandbox` = all but `Debug`;
   `All`; `None`. Not thread-safe; one fiber at a time.
 - `#eval(source, chunkname = nil) : Lua::Value` — first result or `nil`.
 - `#load(source : String | Bytes, chunkname = nil) : Lua::Function` — compile
@@ -85,7 +85,7 @@ Guides: `guides/embedding.rst` (conversion rules), `guides/exposing.rst`.
 
 ## Gotchas
 
-- No `utf8`, `io`, `os`, `package`, `dofile`, `loadfile`, `require`.
+- No `io`, `os`, `package`, `dofile`, `loadfile`, `require`.
 - `debug` only with `Lua::Library::Debug`.
 - No memory limit; Crystal library functions count as one instruction and
   are not interrupted by `time_limit`.

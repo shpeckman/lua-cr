@@ -31,8 +31,10 @@ flags:
      - ``math``
    * - ``Debug``
      - ``debug``
+   * - ``Utf8``
+     - ``utf8``
    * - ``Sandbox``
-     - ``Base``, ``Coroutine``, ``Table``, ``String``, ``Math``
+     - ``Base``, ``Coroutine``, ``Table``, ``String``, ``Math``, ``Utf8``
    * - ``All``
      - every library
    * - ``None``

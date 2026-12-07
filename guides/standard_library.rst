@@ -18,17 +18,17 @@ The basic functions are ``assert``, ``collectgarbage``, ``error``,
 ``setmetatable``, ``tonumber``, ``tostring``, ``type``, ``warn``,
 ``xpcall``, ``_G`` and ``_VERSION``.
 
-The ``coroutine``, ``string``, ``table`` and ``math`` libraries are complete,
-including string patterns, ``string.format``, ``string.pack``/``unpack`` and
-the arithmetic coercion of numeric strings (``"10" + 1`` is ``11``). Strings
-have a metatable, so ``("x"):upper()`` works. Coroutines yield across
-``pcall``, metamethods and iterators, as in reference Lua.
+The ``coroutine``, ``string``, ``table``, ``math`` and ``utf8`` libraries are
+complete, including string patterns, ``string.format``,
+``string.pack``/``unpack`` and the arithmetic coercion of numeric strings
+(``"10" + 1`` is ``11``). Strings have a metatable, so ``("x"):upper()``
+works. Coroutines yield across ``pcall``, metamethods and iterators, as in
+reference Lua.
 
 The ``debug`` library is loaded on request (``Lua::Library::Debug``; see
 `Sandboxing <sandboxing.rst>`_).
 
-The ``utf8``, ``io``, ``os`` and ``package`` libraries are not available
-yet.
+The ``io``, ``os`` and ``package`` libraries are not available yet.
 
 Binary chunks
 -------------

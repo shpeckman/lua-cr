@@ -12,7 +12,8 @@ module Lua
     String
     Math
     Debug
-    Sandbox   = Base | Coroutine | Table | String | Math
+    Utf8
+    Sandbox   = Base | Coroutine | Table | String | Math | Utf8
   end
 
   # An independent Lua interpreter with its own global variables.
@@ -37,6 +38,7 @@ module Lua
       {Library::String, Lib::StrLib},
       {Library::Math, Lib::MathLib},
       {Library::Debug, Lib::DbLib},
+      {Library::Utf8, Lib::Utf8Lib},
     }
     # Instructions between two checks of `#time_limit`.
     private CLOCK_INTERVAL            = 1024

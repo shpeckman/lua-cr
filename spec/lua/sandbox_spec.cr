@@ -3,12 +3,12 @@ require "../spec_helper"
 describe Lua::State do
   describe ".new" do
     it "opens the sandbox libraries by default" do
-      run("return type(string), type(table), type(math), type(coroutine), type(print), debug").should eq ["table", "table", "table", "table", "function", nil]
+      run("return type(string), type(table), type(math), type(coroutine), type(utf8), type(print), debug").should eq ["table", "table", "table", "table", "table", "function", nil]
     end
 
     it "opens only the selected libraries" do
       lua = Lua::State.new(Lua::Library::Base | Lua::Library::Math)
-      plain(lua.call(lua.load("return type(math), string, table, coroutine, type(print)"))).should eq ["table", nil, nil, nil, "function"]
+      plain(lua.call(lua.load("return type(math), string, table, coroutine, utf8, type(print)"))).should eq ["table", nil, nil, nil, nil, "function"]
     end
 
     it "opens no libraries" do

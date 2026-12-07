@@ -15,12 +15,12 @@ module OfficialSuite
   # suite's own modules, and `io`/`os` provide only the few functions the
   # selected files call. `os.exit` records the call, so a test that reaches
   # an "unreachable" exit fails even when a `pcall` catches its error.
-  PRELUDE = <<-'LUA'
+  PRELUDE = <<-LUA
     _port = false
     function Message() end
     package = {preload = {}, path = "./?.lua", cpath = "", loaded = {
       _G = _G, string = string, table = table, math = math,
-      coroutine = coroutine, debug = debug}}
+      coroutine = coroutine, debug = debug, utf8 = utf8}}
     function require(name)
       local loaded = package.loaded
       if loaded[name] ~= nil then return loaded[name] end
@@ -65,7 +65,6 @@ module OfficialSuite
             if l == nil or l == "" or l == "C" then return "C" end
           end}
     package.loaded.io, package.loaded.os, package.loaded.package = io, os, package
-    utf8 = utf8 or {charpattern = "[\0-\x7F\xC2-\xFD][\x80-\xBF]*"}
     LUA
 
   # A file of the suite: whether all.lua strips it when it dumps it, the
@@ -116,6 +115,7 @@ module OfficialSuite
     Case.new("sort", strip: true),
     Case.new("strings"),
     Case.new("tpack"),
+    Case.new("utf8"),
     Case.new("vararg"),
     Case.new("verybig", strip: true, driver: "assert(f() == 10)"),
   ]
@@ -128,7 +128,6 @@ module OfficialSuite
     "gengc"  => "tests weak tables and generational collection",
     "heavy"  => "allocates gigabytes; not part of all.lua",
     "main"   => "tests the standalone interpreter",
-    "utf8"   => "tests the utf8 library",
   }
 
   @[Lua::Expose]

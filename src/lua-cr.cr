@@ -28,6 +28,7 @@ require "./lua/lib/table"
 require "./lua/lib/string"
 require "./lua/lib/math"
 require "./lua/lib/debug"
+require "./lua/lib/utf8"
 
 # Lua 5.5, ported to Crystal, for embedding Lua in Crystal programs.
 #

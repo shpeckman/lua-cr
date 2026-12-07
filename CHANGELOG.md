@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.7 (2026-12-07)
+
+### Added
+
+- The `utf8` library, opened by the new `Lua::Library::Utf8` flag and
+  included in `Sandbox`. The official suite runs `utf8.lua`.
+
 ## 0.1.6 (2026-12-07)
 
 ### Changed
