@@ -12,7 +12,7 @@ AWFY_URL := https://github.com/smarr/are-we-fast-yet/archive/$(AWFY_COMMIT).tar.
 AWFY_SHA256 := 7dbf614e30f5146ea8bdaa4ae7dc83bb7bf7c54daf81bbc0db9ac3f0142ffe69
 
 VERSION := $(shell sed -n 's/^version: *//p' shard.yml)
-BENCH_SOURCES := bench/bench.cr $(wildcard src/*.cr src/**/*.cr)
+BENCH_SOURCES := bench/bench.cr $(shell find src -name '*.cr')
 BASE_FILE = $(or $(BASE),$(lastword $(sort $(wildcard bench/results/*.json))))
 BENCH ?= DeltaBlue
 ITERATIONS ?= 10

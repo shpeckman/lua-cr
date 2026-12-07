@@ -212,6 +212,7 @@ module Bench
     getter cpu : String
     getter pinned_cpu : Int32?
     getter gc_initial_heap_size : String?
+    getter gc_markers : String?
     getter interpreters : Hash(String, String)
 
     def initialize(@pinned_cpu, @interpreters)
@@ -222,6 +223,7 @@ module Bench
       @crystal = Crystal::VERSION
       @cpu = File.read("/proc/cpuinfo")[/^model name\s*:\s*([^\n]+)/m, 1]? || "unknown"
       @gc_initial_heap_size = ENV["GC_INITIAL_HEAP_SIZE"]?
+      @gc_markers = @pinned_cpu ? "1" : ENV["GC_MARKERS"]?
     end
   end
 
@@ -410,10 +412,13 @@ module Bench
     else
       command = [interpreter, DRIVER, entry.module_name, iterations, entry.inner.to_s, warmup]
     end
-    if cpu = options.cpu
+    cpu = options.cpu
+    if cpu
       command = ["taskset", "-c", cpu.to_s] + command
     end
     env = {"LUA_PATH" => "#{AWFY_DIR}/?.lua;#{LUA_DIR}/?.lua"}
+    # One CPU leaves no room for parallel marker threads.
+    env["GC_MARKERS"] = "1" if cpu
     times = [] of Float64
     extras = [] of Extra
     options.processes.times do

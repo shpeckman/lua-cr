@@ -49,8 +49,10 @@ Columns of `make bench`:
 | `live MB`  | `collectgarbage("count")` after a full collection at the end         |
 
 For steady numbers keep the machine idle and the CPU governor at
-`performance`. `GC_INITIAL_HEAP_SIZE` changes the results; the result file
-records it with the commit, Crystal version and CPU.
+`performance`. Pinned workers run with `GC_MARKERS=1`, as parallel marker
+threads would compete for the one CPU. `GC_INITIAL_HEAP_SIZE` changes the
+results; the result file records both with the commit, Crystal version and
+CPU.
 
 ## Profiling
 

@@ -1,12 +1,13 @@
 {
   "env": {
     "version": "0.1.16",
-    "commit": "10c81f7",
-    "dirty": false,
-    "date": "2026-12-07T21:27:23Z",
+    "commit": "5e83f9e",
+    "dirty": true,
+    "date": "2026-12-07T21:57:36Z",
     "crystal": "1.23.0-dev",
     "cpu": "AMD Ryzen 7 7700X 8-Core Processor",
     "pinned_cpu": 15,
+    "gc_markers": "1",
     "interpreters": {
       "lua-cr": "lua-cr 0.1.16",
       "lua": "Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio",
@@ -16,426 +17,426 @@
   "runs": {
     "lua": {
       "Havlak": {
-        "median_us": 2821029.0,
-        "min_us": 2716507.0,
-        "mad_us": 72542.0,
+        "median_us": 2558863.0,
+        "min_us": 2423586.0,
+        "mad_us": 77380.0,
         "samples": 9
       },
       "DeltaBlue": {
-        "median_us": 52488.0,
-        "min_us": 50535.0,
-        "mad_us": 514.5,
+        "median_us": 48305.0,
+        "min_us": 46916.0,
+        "mad_us": 333.0,
         "samples": 30
       },
       "Richards": {
-        "median_us": 59359.0,
-        "min_us": 56021.0,
-        "mad_us": 932.5,
+        "median_us": 54615.5,
+        "min_us": 53650.0,
+        "mad_us": 808.5,
         "samples": 30
       },
       "Json": {
-        "median_us": 51148.0,
-        "min_us": 49476.0,
-        "mad_us": 564.5,
+        "median_us": 47979.5,
+        "min_us": 46480.0,
+        "mad_us": 451.5,
         "samples": 30
       },
       "CD": {
-        "median_us": 43022.0,
-        "min_us": 42380.0,
-        "mad_us": 427.0,
+        "median_us": 40119.5,
+        "min_us": 39273.0,
+        "mad_us": 323.0,
         "samples": 30
       },
       "Bounce": {
-        "median_us": 56204.0,
-        "min_us": 54182.0,
-        "mad_us": 1743.5,
+        "median_us": 55577.5,
+        "min_us": 55381.0,
+        "mad_us": 114.0,
         "samples": 30
       },
       "List": {
-        "median_us": 56229.0,
-        "min_us": 56026.0,
-        "mad_us": 180.0,
-        "samples": 30
-      },
-      "Mandelbrot": {
-        "median_us": 36524.0,
-        "min_us": 36058.0,
-        "mad_us": 176.0,
-        "samples": 30
-      },
-      "NBody": {
-        "median_us": 487760.0,
-        "min_us": 471464.0,
-        "mad_us": 13068.0,
-        "samples": 15
-      },
-      "Permute": {
-        "median_us": 51277.0,
-        "min_us": 50163.0,
-        "mad_us": 277.5,
-        "samples": 30
-      },
-      "Queens": {
-        "median_us": 51084.0,
-        "min_us": 49009.0,
-        "mad_us": 495.0,
-        "samples": 30
-      },
-      "Sieve": {
-        "median_us": 63225.5,
-        "min_us": 61126.0,
-        "mad_us": 335.5,
-        "samples": 30
-      },
-      "Storage": {
-        "median_us": 52995.0,
-        "min_us": 52143.0,
-        "mad_us": 670.5,
-        "samples": 30
-      },
-      "Towers": {
-        "median_us": 48960.5,
-        "min_us": 47828.0,
-        "mad_us": 620.5,
-        "samples": 30
-      },
-      "binary_trees": {
-        "median_us": 49769.0,
-        "min_us": 47292.0,
-        "mad_us": 536.0,
-        "samples": 30
-      },
-      "fannkuch_redux": {
-        "median_us": 94291.5,
-        "min_us": 89737.0,
-        "mad_us": 1601.5,
-        "samples": 30
-      },
-      "spectral_norm": {
-        "median_us": 48480.0,
-        "min_us": 45654.0,
-        "mad_us": 1472.0,
-        "samples": 30
-      },
-      "fasta": {
-        "median_us": 17920.0,
-        "min_us": 17716.0,
-        "mad_us": 119.5,
-        "samples": 30
-      },
-      "k_nucleotide": {
-        "median_us": 60036.5,
-        "min_us": 53281.0,
-        "mad_us": 2310.5,
-        "samples": 30
-      },
-      "compile": {
-        "median_us": 43165.5,
-        "min_us": 42383.0,
-        "mad_us": 292.5,
-        "samples": 30
-      },
-      "dump_load": {
-        "median_us": 30307.0,
-        "min_us": 30116.0,
-        "mad_us": 67.0,
-        "samples": 30
-      },
-      "patterns": {
-        "median_us": 51528.0,
-        "min_us": 50128.0,
-        "mad_us": 91.5,
-        "samples": 30
-      },
-      "strings": {
-        "median_us": 39323.0,
-        "min_us": 39190.0,
+        "median_us": 55562.0,
+        "min_us": 53742.0,
         "mad_us": 97.0,
         "samples": 30
       },
+      "Mandelbrot": {
+        "median_us": 36191.0,
+        "min_us": 35888.0,
+        "mad_us": 253.5,
+        "samples": 30
+      },
+      "NBody": {
+        "median_us": 506181.0,
+        "min_us": 463282.0,
+        "mad_us": 7483.0,
+        "samples": 15
+      },
+      "Permute": {
+        "median_us": 50843.5,
+        "min_us": 49387.0,
+        "mad_us": 567.0,
+        "samples": 30
+      },
+      "Queens": {
+        "median_us": 50270.0,
+        "min_us": 49475.0,
+        "mad_us": 444.5,
+        "samples": 30
+      },
+      "Sieve": {
+        "median_us": 58838.5,
+        "min_us": 58779.0,
+        "mad_us": 52.0,
+        "samples": 30
+      },
+      "Storage": {
+        "median_us": 49680.0,
+        "min_us": 47521.0,
+        "mad_us": 433.0,
+        "samples": 30
+      },
+      "Towers": {
+        "median_us": 48221.5,
+        "min_us": 47891.0,
+        "mad_us": 131.5,
+        "samples": 30
+      },
+      "binary_trees": {
+        "median_us": 49429.5,
+        "min_us": 48391.0,
+        "mad_us": 371.5,
+        "samples": 30
+      },
+      "fannkuch_redux": {
+        "median_us": 91716.0,
+        "min_us": 90573.0,
+        "mad_us": 176.5,
+        "samples": 30
+      },
+      "spectral_norm": {
+        "median_us": 46247.5,
+        "min_us": 45387.0,
+        "mad_us": 289.5,
+        "samples": 30
+      },
+      "fasta": {
+        "median_us": 17884.5,
+        "min_us": 17594.0,
+        "mad_us": 59.0,
+        "samples": 30
+      },
+      "k_nucleotide": {
+        "median_us": 62171.5,
+        "min_us": 54247.0,
+        "mad_us": 373.5,
+        "samples": 30
+      },
+      "compile": {
+        "median_us": 41827.5,
+        "min_us": 41535.0,
+        "mad_us": 182.0,
+        "samples": 30
+      },
+      "dump_load": {
+        "median_us": 30118.0,
+        "min_us": 29872.0,
+        "mad_us": 50.0,
+        "samples": 30
+      },
+      "patterns": {
+        "median_us": 51139.5,
+        "min_us": 49239.0,
+        "mad_us": 54.0,
+        "samples": 30
+      },
+      "strings": {
+        "median_us": 39504.5,
+        "min_us": 39217.0,
+        "mad_us": 155.0,
+        "samples": 30
+      },
       "coroutines": {
-        "median_us": 46758.5,
-        "min_us": 46169.0,
-        "mad_us": 397.5,
+        "median_us": 46836.5,
+        "min_us": 45621.0,
+        "mad_us": 290.5,
         "samples": 30
       },
       "protected_calls": {
-        "median_us": 12358.0,
-        "min_us": 12172.0,
-        "mad_us": 73.5,
+        "median_us": 12266.5,
+        "min_us": 12120.0,
+        "mad_us": 59.5,
         "samples": 30
       },
       "metamethods": {
-        "median_us": 49647.0,
-        "min_us": 49191.0,
-        "mad_us": 351.0,
+        "median_us": 49410.0,
+        "min_us": 49077.0,
+        "mad_us": 136.5,
         "samples": 30
       },
       "calls": {
-        "median_us": 52704.5,
-        "min_us": 51490.0,
-        "mad_us": 922.5,
+        "median_us": 52656.5,
+        "min_us": 50677.0,
+        "mad_us": 1913.5,
         "samples": 30
       },
       "tables": {
-        "median_us": 41060.5,
-        "min_us": 40614.0,
-        "mad_us": 198.0,
+        "median_us": 41039.5,
+        "min_us": 40428.0,
+        "mad_us": 429.0,
         "samples": 30
       }
     },
     "luajit": {
       "Havlak": {
-        "median_us": 1803960.0,
-        "min_us": 1757356.0,
-        "mad_us": 35172.0,
+        "median_us": 1726888.0,
+        "min_us": 1675921.0,
+        "mad_us": 35676.0,
         "samples": 9
       },
       "DeltaBlue": {
-        "median_us": 23549.0,
-        "min_us": 21922.0,
-        "mad_us": 808.5,
+        "median_us": 21365.5,
+        "min_us": 20203.0,
+        "mad_us": 697.0,
         "samples": 30
       },
       "Richards": {
-        "median_us": 17584.0,
-        "min_us": 17121.0,
-        "mad_us": 128.0,
+        "median_us": 16409.0,
+        "min_us": 15345.0,
+        "mad_us": 50.0,
         "samples": 30
       },
       "Json": {
-        "median_us": 9903.0,
-        "min_us": 9242.0,
-        "mad_us": 144.0,
+        "median_us": 8864.0,
+        "min_us": 8461.0,
+        "mad_us": 133.5,
         "samples": 30
       },
       "CD": {
-        "median_us": 15694.5,
-        "min_us": 14976.0,
-        "mad_us": 309.5,
+        "median_us": 14393.0,
+        "min_us": 13586.0,
+        "mad_us": 719.0,
         "samples": 30
       },
       "Bounce": {
-        "median_us": 5333.5,
-        "min_us": 5295.0,
-        "mad_us": 20.0,
+        "median_us": 5281.0,
+        "min_us": 5224.0,
+        "mad_us": 20.5,
         "samples": 30
       },
       "List": {
-        "median_us": 10827.5,
-        "min_us": 10675.0,
-        "mad_us": 140.5,
+        "median_us": 10719.5,
+        "min_us": 10599.0,
+        "mad_us": 64.5,
         "samples": 30
       },
       "Mandelbrot": {
-        "median_us": 5075.5,
-        "min_us": 5014.0,
-        "mad_us": 13.5,
+        "median_us": 4993.0,
+        "min_us": 4983.0,
+        "mad_us": 4.5,
         "samples": 30
       },
       "NBody": {
-        "median_us": 23296.0,
-        "min_us": 23156.0,
+        "median_us": 23050.0,
+        "min_us": 22940.0,
         "mad_us": 59.0,
         "samples": 15
       },
       "Permute": {
-        "median_us": 3848.5,
-        "min_us": 1424.0,
-        "mad_us": 129.5,
+        "median_us": 1386.0,
+        "min_us": 1350.0,
+        "mad_us": 15.5,
         "samples": 30
       },
       "Queens": {
-        "median_us": 5585.0,
-        "min_us": 5284.0,
-        "mad_us": 50.0,
+        "median_us": 5488.5,
+        "min_us": 5212.0,
+        "mad_us": 14.5,
         "samples": 30
       },
       "Sieve": {
-        "median_us": 7886.0,
-        "min_us": 7770.0,
-        "mad_us": 46.0,
+        "median_us": 7487.0,
+        "min_us": 7394.0,
+        "mad_us": 33.5,
         "samples": 30
       },
       "Storage": {
-        "median_us": 22535.5,
-        "min_us": 20355.0,
-        "mad_us": 349.0,
+        "median_us": 20611.5,
+        "min_us": 20221.0,
+        "mad_us": 119.5,
         "samples": 30
       },
       "Towers": {
-        "median_us": 3255.5,
-        "min_us": 3200.0,
-        "mad_us": 29.5,
+        "median_us": 3176.5,
+        "min_us": 3129.0,
+        "mad_us": 18.5,
         "samples": 30
       },
       "binary_trees": {
-        "median_us": 16592.0,
-        "min_us": 16106.0,
-        "mad_us": 145.5,
+        "median_us": 16331.5,
+        "min_us": 16080.0,
+        "mad_us": 120.5,
         "samples": 30
       },
       "fannkuch_redux": {
-        "median_us": 18157.0,
-        "min_us": 17689.0,
-        "mad_us": 149.5,
+        "median_us": 17287.5,
+        "min_us": 16921.0,
+        "mad_us": 83.0,
         "samples": 30
       },
       "spectral_norm": {
-        "median_us": 1448.0,
+        "median_us": 1447.0,
         "min_us": 1441.0,
-        "mad_us": 4.0,
+        "mad_us": 3.0,
         "samples": 30
       },
       "fasta": {
-        "median_us": 7590.0,
-        "min_us": 7550.0,
-        "mad_us": 29.5,
+        "median_us": 7557.0,
+        "min_us": 7515.0,
+        "mad_us": 22.5,
         "samples": 30
       },
       "k_nucleotide": {
-        "median_us": 28325.5,
-        "min_us": 26984.0,
-        "mad_us": 357.0,
+        "median_us": 27714.0,
+        "min_us": 24173.0,
+        "mad_us": 386.0,
         "samples": 30
       },
       "compile": {
-        "median_us": 34244.0,
-        "min_us": 33755.0,
-        "mad_us": 185.0,
+        "median_us": 33963.0,
+        "min_us": 33325.0,
+        "mad_us": 137.5,
         "samples": 30
       },
       "dump_load": {
-        "median_us": 6652.5,
-        "min_us": 6412.0,
-        "mad_us": 101.0,
+        "median_us": 6632.5,
+        "min_us": 6437.0,
+        "mad_us": 137.5,
         "samples": 30
       },
       "patterns": {
-        "median_us": 28567.5,
-        "min_us": 24836.0,
-        "mad_us": 227.0,
+        "median_us": 25594.0,
+        "min_us": 24903.0,
+        "mad_us": 320.5,
         "samples": 30
       },
       "strings": {
-        "median_us": 16531.5,
-        "min_us": 15374.0,
-        "mad_us": 52.5,
+        "median_us": 16447.0,
+        "min_us": 15263.0,
+        "mad_us": 21.0,
         "samples": 30
       },
       "coroutines": {
-        "median_us": 14275.5,
-        "min_us": 14179.0,
-        "mad_us": 79.0,
+        "median_us": 14232.0,
+        "min_us": 14140.0,
+        "mad_us": 38.5,
         "samples": 30
       },
       "protected_calls": {
-        "median_us": 32514.5,
-        "min_us": 32113.0,
-        "mad_us": 216.5,
+        "median_us": 32441.5,
+        "min_us": 32186.0,
+        "mad_us": 76.5,
         "samples": 30
       },
       "metamethods": {
-        "median_us": 602.0,
-        "min_us": 589.0,
+        "median_us": 599.5,
+        "min_us": 588.0,
         "mad_us": 5.0,
         "samples": 30
       },
       "calls": {
-        "median_us": 3402.5,
-        "min_us": 3324.0,
-        "mad_us": 11.0,
+        "median_us": 3356.0,
+        "min_us": 3334.0,
+        "mad_us": 10.5,
         "samples": 30
       },
       "tables": {
-        "median_us": 11978.0,
-        "min_us": 11491.0,
-        "mad_us": 69.5,
+        "median_us": 11965.0,
+        "min_us": 11508.0,
+        "mad_us": 32.0,
         "samples": 30
       }
     },
     "lua-cr": {
       "DeltaBlue": {
-        "median_us": 73193.35,
-        "min_us": 70434.2,
-        "mad_us": 1225.0999999999985,
+        "median_us": 74119.85,
+        "min_us": 71816.9,
+        "mad_us": 1017.4500000000116,
         "samples": 50,
-        "alloc_bytes": 37037004.8,
+        "alloc_bytes": 37054355.2,
         "gcs": 3.8,
-        "gc_ms": 3.0,
+        "gc_ms": 2.6,
         "heap_bytes": 20533248.0,
         "live_bytes": 110289.0
       },
       "Richards": {
-        "median_us": 97462.79999999999,
-        "min_us": 94824.2,
-        "mad_us": 1713.100000000013,
+        "median_us": 99921.25,
+        "min_us": 96599.5,
+        "mad_us": 735.5,
         "samples": 50,
-        "alloc_bytes": 51011.2,
+        "alloc_bytes": 51003.2,
         "gcs": 0.2,
         "gc_ms": 0.0,
         "heap_bytes": 827392.0,
         "live_bytes": 55921.0
       },
       "Json": {
-        "median_us": 79922.65,
-        "min_us": 77457.9,
-        "mad_us": 1822.2000000000044,
+        "median_us": 78440.35,
+        "min_us": 77313.5,
+        "mad_us": 281.9499999999971,
         "samples": 50,
-        "alloc_bytes": 39557505.6,
+        "alloc_bytes": 39559532.8,
         "gcs": 20.0,
-        "gc_ms": 4.9,
+        "gc_ms": 3.4,
         "heap_bytes": 3727360.0,
         "live_bytes": 122165.0
       },
       "CD": {
-        "median_us": 51886.85,
-        "min_us": 50692.8,
-        "mad_us": 462.09999999999854,
+        "median_us": 49196.100000000006,
+        "min_us": 48548.8,
+        "mad_us": 207.1999999999971,
         "samples": 50,
-        "alloc_bytes": 43625851.2,
-        "gcs": 78.6,
-        "gc_ms": 6.7,
+        "alloc_bytes": 43630340.8,
+        "gcs": 78.5,
+        "gc_ms": 4.3,
         "heap_bytes": 1134592.0,
         "live_bytes": 99986.0
       },
       "Havlak": {
-        "median_us": 3081299.1,
-        "min_us": 3052423.7,
-        "mad_us": 28875.399999999907,
+        "median_us": 3199590.4,
+        "min_us": 3026664.6,
+        "mad_us": 74734.3999999999,
         "samples": 15,
-        "alloc_bytes": 2187013557.3333335,
+        "alloc_bytes": 2186771296.0,
         "gcs": 52.0,
-        "gc_ms": 370.3333333333333,
-        "heap_bytes": 76521472.0,
+        "gc_ms": 356.0,
+        "heap_bytes": 77910016.0,
         "live_bytes": 95461.0
       },
       "Bounce": {
-        "median_us": 88950.0,
-        "min_us": 86207.8,
-        "mad_us": 938.9000000000015,
+        "median_us": 93302.1,
+        "min_us": 89445.7,
+        "mad_us": 504.4999999999927,
         "samples": 50,
-        "alloc_bytes": 6421689.6,
+        "alloc_bytes": 6421424.0,
         "gcs": 18.5,
-        "gc_ms": 1.6,
+        "gc_ms": 0.6,
         "heap_bytes": 806912.0,
         "live_bytes": 63587.0
       },
       "List": {
-        "median_us": 95857.1,
-        "min_us": 82073.7,
-        "mad_us": 1117.050000000003,
+        "median_us": 103743.3,
+        "min_us": 88153.9,
+        "mad_us": 4405.599999999991,
         "samples": 50,
-        "alloc_bytes": 1897811.2,
+        "alloc_bytes": 1898032.0,
         "gcs": 8.2,
-        "gc_ms": 0.6,
+        "gc_ms": 0.2,
         "heap_bytes": 602112.0,
         "live_bytes": 31012.0
       },
       "Mandelbrot": {
-        "median_us": 48139.15,
-        "min_us": 47780.9,
-        "mad_us": 133.8000000000029,
+        "median_us": 53235.2,
+        "min_us": 48930.0,
+        "mad_us": 317.3000000000029,
         "samples": 50,
         "alloc_bytes": 4121.6,
         "gcs": 0.0,
@@ -444,86 +445,86 @@
         "live_bytes": 31216.0
       },
       "NBody": {
-        "median_us": 721359.8,
-        "min_us": 706218.0,
-        "mad_us": 12380.5,
+        "median_us": 776352.4,
+        "min_us": 747194.9,
+        "mad_us": 22187.300000000047,
         "samples": 25,
-        "alloc_bytes": 8912.0,
+        "alloc_bytes": 9248.0,
         "gcs": 0.2,
         "gc_ms": 0.0,
         "heap_bytes": 634880.0,
         "live_bytes": 38166.0
       },
       "Permute": {
-        "median_us": 81506.5,
-        "min_us": 75808.6,
-        "mad_us": 1574.6499999999942,
+        "median_us": 82662.8,
+        "min_us": 79034.4,
+        "mad_us": 959.5499999999956,
         "samples": 50,
-        "alloc_bytes": 17665.6,
+        "alloc_bytes": 17838.4,
         "gcs": 0.1,
         "gc_ms": 0.0,
         "heap_bytes": 602112.0,
         "live_bytes": 29464.0
       },
       "Queens": {
-        "median_us": 79328.95,
-        "min_us": 77116.7,
-        "mad_us": 1038.449999999997,
+        "median_us": 80739.0,
+        "min_us": 78922.1,
+        "mad_us": 500.40000000000146,
         "samples": 50,
         "alloc_bytes": 1206070.4,
         "gcs": 5.3,
-        "gc_ms": 0.4,
+        "gc_ms": 0.1,
         "heap_bytes": 602112.0,
         "live_bytes": 31534.0
       },
       "Sieve": {
-        "median_us": 93257.25,
-        "min_us": 88649.5,
-        "mad_us": 1570.1499999999942,
+        "median_us": 92745.70000000001,
+        "min_us": 87225.5,
+        "mad_us": 1159.1999999999898,
         "samples": 50,
-        "alloc_bytes": 60103670.4,
-        "gcs": 218.3,
-        "gc_ms": 8.6,
+        "alloc_bytes": 60103894.4,
+        "gcs": 180.2,
+        "gc_ms": 4.1,
         "heap_bytes": 978944.0,
         "live_bytes": 28981.0
       },
       "Storage": {
-        "median_us": 65916.9,
-        "min_us": 61425.7,
-        "mad_us": 1147.1500000000015,
+        "median_us": 61261.95,
+        "min_us": 59579.5,
+        "mad_us": 609.0000000000036,
         "samples": 50,
-        "alloc_bytes": 101099272.0,
+        "alloc_bytes": 101099804.8,
         "gcs": 89.0,
-        "gc_ms": 10.6,
+        "gc_ms": 7.0,
         "heap_bytes": 2666496.0,
         "live_bytes": 61577.0
       },
       "Towers": {
-        "median_us": 72209.65,
-        "min_us": 69823.0,
-        "mad_us": 991.9000000000015,
+        "median_us": 73803.45,
+        "min_us": 69774.4,
+        "mad_us": 1855.1000000000058,
         "samples": 50,
-        "alloc_bytes": 152136.0,
+        "alloc_bytes": 152155.2,
         "gcs": 0.7,
         "gc_ms": 0.0,
         "heap_bytes": 602112.0,
         "live_bytes": 33848.0
       },
       "binary_trees": {
-        "median_us": 53045.35,
-        "min_us": 50108.8,
-        "mad_us": 410.24999999999636,
+        "median_us": 50847.850000000006,
+        "min_us": 50435.6,
+        "mad_us": 125.95000000000073,
         "samples": 50,
-        "alloc_bytes": 70124091.2,
+        "alloc_bytes": 70124300.8,
         "gcs": 33.0,
-        "gc_ms": 6.2,
-        "heap_bytes": 4562944.0,
+        "gc_ms": 4.3,
+        "heap_bytes": 3420160.0,
         "live_bytes": 27977.0
       },
       "fannkuch_redux": {
-        "median_us": 115379.5,
-        "min_us": 113943.5,
-        "mad_us": 245.95000000000437,
+        "median_us": 119407.1,
+        "min_us": 117471.7,
+        "mad_us": 1918.6500000000087,
         "samples": 50,
         "alloc_bytes": 7782.4,
         "gcs": 0.0,
@@ -532,174 +533,174 @@
         "live_bytes": 29234.0
       },
       "spectral_norm": {
-        "median_us": 63066.25,
-        "min_us": 62952.2,
-        "mad_us": 46.45000000000073,
+        "median_us": 67363.04999999999,
+        "min_us": 66339.6,
+        "mad_us": 203.59999999999854,
         "samples": 50,
-        "alloc_bytes": 24006.4,
+        "alloc_bytes": 24092.8,
         "gcs": 0.1,
         "gc_ms": 0.0,
         "heap_bytes": 602112.0,
         "live_bytes": 30645.0
       },
       "fasta": {
-        "median_us": 24294.4,
-        "min_us": 22903.5,
-        "mad_us": 1290.4000000000015,
+        "median_us": 24285.800000000003,
+        "min_us": 23210.9,
+        "mad_us": 822.5499999999975,
         "samples": 50,
-        "alloc_bytes": 1792171.2,
-        "gcs": 0.8,
-        "gc_ms": 0.1,
+        "alloc_bytes": 1792220.8,
+        "gcs": 0.9,
+        "gc_ms": 0.0,
         "heap_bytes": 3305472.0,
         "live_bytes": 35468.0
       },
       "k_nucleotide": {
-        "median_us": 82604.45,
-        "min_us": 79060.8,
-        "mad_us": 732.2999999999956,
+        "median_us": 83516.6,
+        "min_us": 81781.1,
+        "mad_us": 824.1999999999971,
         "samples": 50,
-        "alloc_bytes": 79340790.4,
-        "gcs": 4.4,
-        "gc_ms": 2.6,
-        "heap_bytes": 34181120.0,
+        "alloc_bytes": 79340486.4,
+        "gcs": 4.0,
+        "gc_ms": 1.8,
+        "heap_bytes": 27729920.0,
         "live_bytes": 164026.0
       },
       "compile": {
-        "median_us": 62741.65,
-        "min_us": 57852.0,
-        "mad_us": 1252.2499999999964,
+        "median_us": 57689.0,
+        "min_us": 57079.6,
+        "mad_us": 504.09999999999854,
         "samples": 50,
-        "alloc_bytes": 77419124.8,
-        "gcs": 56.4,
-        "gc_ms": 7.9,
-        "heap_bytes": 3043328.0,
+        "alloc_bytes": 77419400.0,
+        "gcs": 56.3,
+        "gc_ms": 5.2,
+        "heap_bytes": 2289664.0,
         "live_bytes": 97199.0
       },
       "dump_load": {
-        "median_us": 46615.600000000006,
-        "min_us": 45564.9,
-        "mad_us": 486.3500000000058,
+        "median_us": 42287.55,
+        "min_us": 41680.5,
+        "mad_us": 217.5500000000029,
         "samples": 50,
-        "alloc_bytes": 93306577.6,
+        "alloc_bytes": 93306363.2,
         "gcs": 66.7,
-        "gc_ms": 7.7,
-        "heap_bytes": 2281472.0,
+        "gc_ms": 5.4,
+        "heap_bytes": 2285568.0,
         "live_bytes": 261595.0
       },
       "patterns": {
-        "median_us": 50667.5,
-        "min_us": 48834.4,
-        "mad_us": 497.9500000000007,
+        "median_us": 48951.149999999994,
+        "min_us": 47617.3,
+        "mad_us": 449.94999999999345,
         "samples": 50,
-        "alloc_bytes": 29483366.4,
-        "gcs": 44.0,
-        "gc_ms": 3.0,
+        "alloc_bytes": 29483057.6,
+        "gcs": 44.4,
+        "gc_ms": 1.1,
         "heap_bytes": 1155072.0,
         "live_bytes": 70566.0
       },
       "strings": {
-        "median_us": 43129.95,
-        "min_us": 41469.3,
-        "mad_us": 417.0499999999993,
+        "median_us": 39145.55,
+        "min_us": 38734.6,
+        "mad_us": 387.95000000000437,
         "samples": 50,
-        "alloc_bytes": 69093419.2,
-        "gcs": 68.6,
-        "gc_ms": 4.3,
+        "alloc_bytes": 69093404.8,
+        "gcs": 73.0,
+        "gc_ms": 2.3,
         "heap_bytes": 1548288.0,
         "live_bytes": 28401.0
       },
       "coroutines": {
-        "median_us": 48339.15,
-        "min_us": 47213.0,
-        "mad_us": 918.6000000000022,
+        "median_us": 48815.899999999994,
+        "min_us": 47017.6,
+        "mad_us": 1575.1999999999935,
         "samples": 50,
-        "alloc_bytes": 267139.2,
+        "alloc_bytes": 267353.6,
         "gcs": 1.1,
-        "gc_ms": 0.1,
+        "gc_ms": 0.0,
         "heap_bytes": 602112.0,
         "live_bytes": 28411.0
       },
       "protected_calls": {
-        "median_us": 101544.45,
-        "min_us": 95933.1,
-        "mad_us": 1385.8499999999985,
+        "median_us": 94601.35,
+        "min_us": 91864.8,
+        "mad_us": 1654.4999999999927,
         "samples": 50,
-        "alloc_bytes": 37643358.4,
-        "gcs": 136.8,
-        "gc_ms": 7.2,
+        "alloc_bytes": 37642668.8,
+        "gcs": 137.3,
+        "gc_ms": 2.9,
         "heap_bytes": 602112.0,
         "live_bytes": 28668.0
       },
       "metamethods": {
-        "median_us": 70013.45,
-        "min_us": 68165.8,
-        "mad_us": 442.9499999999971,
+        "median_us": 65452.350000000006,
+        "min_us": 63723.4,
+        "mad_us": 447.4000000000051,
         "samples": 50,
-        "alloc_bytes": 74065534.4,
-        "gcs": 303.8,
-        "gc_ms": 10.3,
+        "alloc_bytes": 74065808.0,
+        "gcs": 303.7,
+        "gc_ms": 6.1,
         "heap_bytes": 602112.0,
         "live_bytes": 30620.0
       },
       "calls": {
-        "median_us": 76044.65,
-        "min_us": 75867.1,
-        "mad_us": 135.99999999999272,
+        "median_us": 77663.95,
+        "min_us": 75921.2,
+        "mad_us": 1685.199999999997,
         "samples": 50,
-        "alloc_bytes": 14348.8,
+        "alloc_bytes": 14745.6,
         "gcs": 0.1,
         "gc_ms": 0.0,
         "heap_bytes": 450560.0,
         "live_bytes": 29150.0
       },
       "tables": {
-        "median_us": 63051.0,
-        "min_us": 61581.0,
-        "mad_us": 659.2000000000007,
+        "median_us": 61797.15,
+        "min_us": 59295.3,
+        "mad_us": 1188.300000000003,
         "samples": 50,
-        "alloc_bytes": 65461843.2,
-        "gcs": 83.7,
-        "gc_ms": 6.0,
+        "alloc_bytes": 65462649.6,
+        "gcs": 70.2,
+        "gc_ms": 3.0,
         "heap_bytes": 2121728.0,
         "live_bytes": 28625.0
       },
       "call": {
-        "median_us": 41736.8,
-        "min_us": 40771.6,
-        "mad_us": 433.34999999999854,
+        "median_us": 38005.850000000006,
+        "min_us": 37520.6,
+        "mad_us": 452.3500000000058,
         "samples": 50,
         "alloc_bytes": 44803115.2,
         "gcs": 170.4,
-        "gc_ms": 4.8,
-        "heap_bytes": 634880.0,
+        "gc_ms": 3.3,
+        "heap_bytes": 602112.0,
         "live_bytes": 24609.0
       },
       "call_as": {
-        "median_us": 42284.7,
-        "min_us": 41413.8,
-        "mad_us": 424.3999999999978,
+        "median_us": 37907.1,
+        "min_us": 37841.2,
+        "mad_us": 37.89999999999782,
         "samples": 50,
         "alloc_bytes": 44803115.2,
         "gcs": 170.4,
-        "gc_ms": 5.4,
+        "gc_ms": 2.7,
         "heap_bytes": 602112.0,
         "live_bytes": 24609.0
       },
       "eval": {
-        "median_us": 35621.399999999994,
-        "min_us": 34295.4,
-        "mad_us": 662.8499999999949,
+        "median_us": 31634.8,
+        "min_us": 31359.0,
+        "mad_us": 132.79999999999927,
         "samples": 50,
-        "alloc_bytes": 104002705.6,
+        "alloc_bytes": 104002734.4,
         "gcs": 378.7,
-        "gc_ms": 9.2,
+        "gc_ms": 6.4,
         "heap_bytes": 602112.0,
         "live_bytes": 24577.0
       },
       "proc": {
-        "median_us": 46795.850000000006,
-        "min_us": 46426.4,
-        "mad_us": 335.3500000000058,
+        "median_us": 52276.75,
+        "min_us": 51547.5,
+        "mad_us": 706.4500000000007,
         "samples": 50,
         "alloc_bytes": 3486.4,
         "gcs": 0.0,
@@ -708,9 +709,9 @@
         "live_bytes": 24676.0
       },
       "method": {
-        "median_us": 45235.8,
-        "min_us": 43521.6,
-        "mad_us": 289.8999999999978,
+        "median_us": 45423.8,
+        "min_us": 44094.2,
+        "mad_us": 645.3499999999985,
         "samples": 50,
         "alloc_bytes": 3467.2,
         "gcs": 0.0,
@@ -719,9 +720,9 @@
         "live_bytes": 25427.0
       },
       "field": {
-        "median_us": 63746.95,
-        "min_us": 61927.4,
-        "mad_us": 1383.0000000000036,
+        "median_us": 62755.45,
+        "min_us": 61072.4,
+        "mad_us": 1320.2000000000044,
         "samples": 50,
         "alloc_bytes": 3464.0,
         "gcs": 0.0,
@@ -730,24 +731,24 @@
         "live_bytes": 25427.0
       },
       "convert": {
-        "median_us": 43268.7,
-        "min_us": 39695.1,
-        "mad_us": 827.9500000000007,
+        "median_us": 37040.5,
+        "min_us": 35478.9,
+        "mad_us": 1271.7000000000007,
         "samples": 50,
-        "alloc_bytes": 138003315.2,
-        "gcs": 493.7,
-        "gc_ms": 13.2,
+        "alloc_bytes": 138003288.0,
+        "gcs": 535.1,
+        "gc_ms": 8.9,
         "heap_bytes": 602112.0,
         "live_bytes": 25861.0
       },
       "table_api": {
-        "median_us": 10431.8,
-        "min_us": 9619.2,
-        "mad_us": 138.60000000000036,
+        "median_us": 10828.25,
+        "min_us": 9613.9,
+        "mad_us": 427.90000000000055,
         "samples": 50,
-        "alloc_bytes": 75504878.4,
+        "alloc_bytes": 75505086.4,
         "gcs": 1.0,
-        "gc_ms": 0.9,
+        "gc_ms": 1.2,
         "heap_bytes": 142110720.0,
         "live_bytes": 24609.0
       }
