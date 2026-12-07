@@ -42,9 +42,9 @@ describe "string library" do
   end
 
   it "dumps functions that load back" do
-    run("local f = load(string.dump(function(...) local t = {...} return #t, ... end)) return f(1, 2, 3)").should eq [3, 1, 2, 3]
-    run("local f = load(string.dump(function() local x x = x + 1 end)) return pcall(f)").should eq [false, "spec:1: attempt to perform arithmetic on a nil value (local 'x')"]
-    run("local f = load(string.dump(function() local x x = x + 1 end, true)) return pcall(f)").should eq [false, "?:?: attempt to perform arithmetic on a nil value"]
+    run("local f = load(string.dump(function(...) local t = {...} return #t, ... end)) return f(1, 2, 3)", BINARY).should eq [3, 1, 2, 3]
+    run("local f = load(string.dump(function() local x x = x + 1 end)) return pcall(f)", BINARY).should eq [false, "spec:1: attempt to perform arithmetic on a nil value (local 'x')"]
+    run("local f = load(string.dump(function() local x x = x + 1 end, true)) return pcall(f)", BINARY).should eq [false, "?:?: attempt to perform arithmetic on a nil value"]
   end
 
   it "dumps only Lua functions" do

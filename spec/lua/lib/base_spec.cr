@@ -74,12 +74,12 @@ describe "basic functions" do
 
   it "loads chunks with a custom environment" do
     run("local env = {y = 5} return load('return y', 'c', 't', env)()").should eq [5]
-    run("local env = {y = 5} return load(string.dump(function() return y end), 'c', 'b', env)()").should eq [5]
+    run("local env = {y = 5} return load(string.dump(function() return y end), 'c', 'b', env)()", BINARY).should eq [5]
   end
 
   it "loads binary chunks in pieces" do
-    run("local d, i = string.dump(function(...) return select('#', ...) end), 1 return load(function() local s = d:sub(i, i + 2) i = i + 3 return s end, 'c', 'b')(1, 2)").should eq [2]
-    run("local d = string.dump(function() end) return load(d:sub(1, 6) .. '\\1' .. d:sub(8))").should eq [nil, "binary string: bad binary format (corrupted chunk)"]
+    run("local d, i = string.dump(function(...) return select('#', ...) end), 1 return load(function() local s = d:sub(i, i + 2) i = i + 3 return s end, 'c', 'b')(1, 2)", BINARY).should eq [2]
+    run("local d = string.dump(function() end) return load(d:sub(1, 6) .. '\\1' .. d:sub(8))", BINARY).should eq [nil, "binary string: bad binary format (corrupted chunk)"]
   end
 
   it "reports argument errors" do

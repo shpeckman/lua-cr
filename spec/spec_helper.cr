@@ -1,6 +1,9 @@
 require "spec"
 require "../src/lua-cr"
 
+# Libraries of a sandbox whose `load` accepts binary chunks.
+BINARY = Lua::Library::Sandbox | Lua::Library::BinaryChunks
+
 alias Plain = Bool | Int64 | Float64 | String | Lua::Table | Lua::Function | Lua::Userdata | Lua::Coroutine?
 
 # Converts Lua strings in *values* to Crystal strings for easy comparison.

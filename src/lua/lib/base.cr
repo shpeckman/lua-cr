@@ -328,14 +328,14 @@ module Lua
         base = co.top
         status = co.pcall(base, 0) do
           if s
-            co.push co.state.load_chunk(s.to_slice, chunkname, mode, env)
+            co.push co.state.load_chunk(s.to_slice, chunkname, mode, env, trusted: false)
           else
             reader = reader(co)
             first = reader.call
             if first.nil? || first.empty?
-              co.push co.state.load_chunk(Bytes.empty, chunkname, mode, env)
+              co.push co.state.load_chunk(Bytes.empty, chunkname, mode, env, trusted: false)
             else
-              co.push co.state.load_chunk(first, chunkname, mode, env, reader)
+              co.push co.state.load_chunk(first, chunkname, mode, env, reader, trusted: false)
             end
           end
         end

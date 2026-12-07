@@ -138,6 +138,24 @@ describe Lua::State do
     end
   end
 
+  describe "binary chunks" do
+    it "are refused by load in the sandbox" do
+      run("return load(string.dump(function() return 1 end))").should eq [nil, "attempt to load a binary chunk (binary chunks are disabled)"]
+      run("return load(string.dump(function() return 1 end), 'c', 'bt')").should eq [nil, "attempt to load a binary chunk (binary chunks are disabled)"]
+      run("return load('return 1', 'c', 'bt')()").should eq [1]
+    end
+
+    it "are accepted by load with BinaryChunks" do
+      run("return load(string.dump(function() return 1 end))()", BINARY).should eq [1]
+    end
+
+    it "are accepted by State#load" do
+      lua = Lua::State.new
+      chunk = lua.eval("return string.dump(function() return 2 end)").as(Lua::Str)
+      lua.call(lua.load(chunk.to_slice)).should eq [2]
+    end
+  end
+
   describe Lua::RuntimeError do
     it "carries a traceback" do
       lua = Lua::State.new

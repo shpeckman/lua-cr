@@ -34,8 +34,9 @@ Binary chunks
 -------------
 
 ``string.dump`` produces the same bytes as reference Lua 5.5 on a 64-bit
-little-endian machine, and ``load`` and ``State#load`` accept binary chunks
-from either implementation. A chunk dumped with ``strip`` set has no line
+little-endian machine, and ``State#load`` accepts binary chunks from either
+implementation; ``load`` in Lua accepts them only when the state has
+``Library::BinaryChunks``. A chunk dumped with ``strip`` set has no line
 numbers or local names, so its errors read ``?:?: ...``.
 
 Binary chunks are not verified; see `Untrusted code

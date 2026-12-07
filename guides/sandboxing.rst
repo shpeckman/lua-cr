@@ -33,6 +33,8 @@ flags:
      - ``debug``
    * - ``Utf8``
      - ``utf8``
+   * - ``BinaryChunks``
+     - lets ``load`` in Lua accept binary chunks
    * - ``Sandbox``
      - ``Base``, ``Coroutine``, ``Table``, ``String``, ``Math``, ``Utf8``
    * - ``All``
@@ -104,17 +106,16 @@ Untrusted code
 --------------
 
 Like reference Lua, the loader checks the header of a binary chunk but not
-its code: a corrupted or crafted binary chunk can crash the process. Load
-binary chunks only from trusted sources. When running untrusted Lua code,
-restrict its ``load`` to text chunks:
+its code: a corrupted or crafted binary chunk can crash the process. So
+``load`` in Lua refuses binary chunks, whatever mode it is given, unless the
+state was created with ``BinaryChunks``:
 
 .. code-block:: crystal
 
-   lua.eval(<<-LUA)
-     local load = load
-     _G.load = function(chunk, name, mode, ...)
-       return load(chunk, name, "t", ...)
-     end
-     LUA
+   lua = Lua::State.new
+   lua.eval("return select(2, load(string.dump(function() end)))")
+   # => "attempt to load a binary chunk (binary chunks are disabled)"
 
-``State#load`` accepts binary chunks too: pass it only trusted ones.
+   trusted = Lua::State.new(Lua::Library::Sandbox | Lua::Library::BinaryChunks)
+
+``State#load`` always accepts binary chunks: pass it only trusted ones.

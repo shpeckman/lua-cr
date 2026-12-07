@@ -21,8 +21,9 @@ Needs Crystal >= 1.22. No other dependencies.
 ## Entry points
 
 - `Lua::State.new(libraries = Lua::Library::Sandbox)` — interpreter. Flags:
-  `Base Coroutine Table String Math Debug Utf8`; `Sandbox` = all but `Debug`;
-  `All`; `None`. Not thread-safe; one fiber at a time.
+  `Base Coroutine Table String Math Debug Utf8 BinaryChunks`; `Sandbox` = all
+  but `Debug` and `BinaryChunks`; `All`; `None`. Not thread-safe; one fiber
+  at a time.
 - `#eval(source, chunkname = nil) : Lua::Value` — first result or `nil`.
 - `#load(source : String | Bytes, chunkname = nil) : Lua::Function` — compile
   only; accepts binary chunks.
@@ -93,8 +94,9 @@ Guides: `guides/embedding.rst` (conversion rules), `guides/exposing.rst`.
 - `memory_limit` ignores the Crystal objects behind userdata. Crystal
   library functions count as one instruction and are not interrupted by
   `time_limit`.
-- Binary chunks are not verified: for untrusted code force `load` to mode
-  `"t"` (`guides/sandboxing.rst`).
+- Binary chunks are not verified, so `load` in Lua refuses them unless the
+  state has `Lua::Library::BinaryChunks`: `attempt to load a binary chunk
+  (binary chunks are disabled)`. `State#load` always accepts them.
 - Weak tables are strong; `__gc` never runs.
 - `math.random` is seeded randomly per state; use `math.randomseed(n)` for
   reproducible runs.

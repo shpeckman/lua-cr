@@ -1,8 +1,10 @@
 module Lua
-  # Standard libraries a `State` opens.
+  # Standard libraries a `State` opens, and whether Lua code may load
+  # binary chunks.
   #
   # `Sandbox`, the default, holds the libraries that cannot reach the host
-  # system or break the encapsulation of Lua code; `Debug` is opt-in.
+  # system or break the encapsulation of Lua code; `Debug` and
+  # `BinaryChunks` are opt-in.
   @[Flags]
   enum Library
     # The basic functions: `print`, `pairs`, `pcall`, `load`, ...
@@ -13,7 +15,10 @@ module Lua
     Math
     Debug
     Utf8
-    Sandbox   = Base | Coroutine | Table | String | Math | Utf8
+    # Lets `load` in Lua accept binary chunks. Binary chunks are not
+    # verified: a crafted one can crash the process.
+    BinaryChunks
+    Sandbox      = Base | Coroutine | Table | String | Math | Utf8
   end
 
   # An independent Lua interpreter with its own global variables.
@@ -77,6 +82,8 @@ module Lua
     @clock = 0
     # Message of the limit the running call exceeded.
     @limit_hit : String? = nil
+    # Whether `load` in Lua accepts binary chunks.
+    @binary_chunks : Bool
     # Calls from Crystal in progress.
     @depth = 0
     # Traceback of the last error that reached `#call`.
@@ -95,6 +102,7 @@ module Lua
     # Lua::State.new(Lua::Library::Sandbox | Lua::Library::Debug) # with `debug`
     # ```
     def initialize(libraries : Library = Library::Sandbox)
+      @binary_chunks = libraries.binary_chunks?
       @globals = Table.new
       @loaded = Table.new
       @loaded.set(LOADED_G_KEY, @globals)
@@ -256,13 +264,17 @@ module Lua
 
     # Compiles or loads *source*, continued by the pieces *reader* returns, into a
     # closure whose first upvalue is *env*. *mode* lists the accepted chunk
-    # kinds ('b' binary, 't' text), `nil` for both. Raises `SyntaxError`
+    # kinds ('b' binary, 't' text), `nil` for both; binary chunks that are not
+    # *trusted* also need `Library::BinaryChunks`. Raises `SyntaxError`
     # ('luaD_protectedparser').
-    protected def load_chunk(source : Bytes, chunkname : Str, mode : String?, env : Value, reader : Proc(Bytes?)? = nil) : Closure
+    protected def load_chunk(source : Bytes, chunkname : Str, mode : String?, env : Value, reader : Proc(Bytes?)? = nil, *, trusted : Bool = true) : Closure
       binary = source.size > 0 && source[0] == 0x1b_u8
       kind = binary ? "binary" : "text"
       if mode && !mode.includes?(kind[0])
         raise SyntaxError.new("attempt to load a #{kind} chunk (mode is '#{mode}')")
+      end
+      if binary && !(trusted || @binary_chunks)
+        raise SyntaxError.new("attempt to load a binary chunk (binary chunks are disabled)")
       end
       closure = if binary
                   Undump.new(source, chunkname, reader).load

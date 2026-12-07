@@ -59,8 +59,8 @@ end
 - A state is not thread-safe: use it from one fiber at a time.
 - The default libraries exclude `debug`; `io`, `os` and `package` are not
   available yet.
-- Binary chunks are not verified: see [Sandboxing](guides/sandboxing.rst)
-  before running untrusted code.
+- Binary chunks are not verified, so `load` in Lua refuses them unless the
+  state has `Lua::Library::BinaryChunks`; `State#load` always accepts them.
 - Weak tables are strong and `__gc` finalizers never run.
 
 ## License

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.9 (2026-12-07)
+
+### Changed
+
+- `load` in Lua refuses binary chunks, whatever its mode, unless the state
+  has the new `Lua::Library::BinaryChunks` flag, which `Sandbox` leaves out.
+  `State#load` still accepts them.
+
 ## 0.1.8 (2026-12-07)
 
 ### Added
