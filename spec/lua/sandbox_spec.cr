@@ -3,11 +3,11 @@ require "../spec_helper"
 describe Lua::State do
   describe ".new" do
     it "opens the sandbox libraries by default" do
-      run("return type(string), type(table), type(math), type(coroutine), type(utf8), type(os), type(require), type(print), debug").should eq ["table", "table", "table", "table", "table", "table", "function", "function", nil]
+      run("return type(string), type(table), type(math), type(coroutine), type(utf8), type(os), type(io), type(require), type(print), debug").should eq ["table", "table", "table", "table", "table", "table", "table", "function", "function", nil]
     end
 
-    it "opens only the time functions of os" do
-      run("return os.execute, os.exit, os.getenv, os.remove, type(os.time)").should eq [nil, nil, nil, nil, "function"]
+    it "runs no commands without Process" do
+      run("return io.popen, os.execute, type(os.exit), type(os.remove)").should eq [nil, nil, "function", "function"]
     end
 
     it "opens only the selected libraries" do

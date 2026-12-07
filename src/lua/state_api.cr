@@ -6,6 +6,30 @@ module Lua
 
     @exposed_metatables = {} of Bridge::Members => Table
 
+    # The files `io.open`, `io.lines`, `io.input`, `io.output`,
+    # `io.tmpfile`, `os.remove`, `os.rename`, `os.tmpname`, `dofile` and
+    # `loadfile` use; `nil`, the default, makes them fail as for a file that
+    # cannot be opened.
+    #
+    # ```
+    # lua.file_system = Lua::FileSystem::Host.new("scripts", read_only: true)
+    # lua.eval("return dofile('init.lua')")
+    # ```
+    property file_system : FileSystem? = nil
+
+    # Returns the variables `os.getenv` reads; empty by default.
+    #
+    # ```
+    # lua.env["HOME"] = "/home/lua"
+    # lua.env = ENV.to_h # the variables of the process
+    # ```
+    property env : Hash(String, String) = {} of String => String
+
+    # Returns the file system of the state, or one refusing every access.
+    protected def files : FileSystem
+      @file_system || FileSystem.none
+    end
+
     # The module loader as a Lua function, for `require`.
     protected getter module_loader_function : Function? = nil
 
@@ -101,6 +125,9 @@ module Lua
     # Returns the exception to raise for a call that failed with the error
     # object *value* and *status*.
     private def failure(value : Value, status : Status, traceback : String?, host : {Str, Exception}?, *, handled : Bool) : RuntimeError
+      if code = @exit_code
+        return ExitError.new(code, Str.new(EXIT_MESSAGE), traceback, handled)
+      end
       if message = @limit_hit
         return LimitError.new(Str.new(message), Status::ERRRUN, traceback, handled: handled)
       end

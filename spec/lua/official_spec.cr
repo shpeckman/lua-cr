@@ -11,42 +11,10 @@ module OfficialSuite
   # Turns a runaway loop into a failure instead of a hang.
   INSTRUCTION_LIMIT = 3_000_000_000_i64
 
-  # Stands in for the host libraries the suite needs: `io` and `os` get
-  # only the few functions the selected files call. `os.exit` records the
-  # call, so a test that reaches an "unreachable" exit fails even when a
-  # `pcall` catches its error.
+  # Globals the suite expects from its driver.
   PRELUDE = <<-LUA
     _port = false
     function Message() end
-    function dofile(name) return assert(load(__read(name), "@" .. name))() end
-    local function file(err)
-      local f = {}
-      function f:write(...)
-        for i = 1, select('#', ...) do __write(tostring((select(i, ...))), err) end
-        return self
-      end
-      return f
-    end
-    io = {stdin = __stdin, stdout = file(false), stderr = file(true)}
-    local output = io.stdout
-    function io.input() return io.stdin end
-    function io.output(f)
-      if f ~= nil then
-        if f ~= io.stdout and f ~= io.stderr then
-          error("io.output: only io.stdout and io.stderr are available", 2)
-        end
-        output = f
-      end
-      return output
-    end
-    function io.write(...) return output:write(...) end
-    rawset(getmetatable(io.stdin), "__name", "FILE*")
-    os.getenv = function() return nil end
-    os.exit = function() __exit(); error("os.exit called", 2) end
-    os.setlocale = function(l)
-      if l == nil or l == "" or l == "C" then return "C" end
-    end
-    package.loaded.io = io
     LUA
 
   # A file of the suite: whether all.lua strips it when it dumps it, the
@@ -79,11 +47,18 @@ module OfficialSuite
     ]),
     Case.new("errors", skip: [
       "checkmessage([[\n  -- create light udata\n  local x = D.upvalueid(function () return debug end, 1)\n  D.setuservalue(x, {})\n]], \"light userdata\")",
-      %(checkmessage("io.input(XX)", "(FILE* expected, got My Type)")),
-      "checkmessage(\"(io.write or print){}\", \"io.write\")",
-      "checkmessage(\"getmetatable(io.stdin).__gc()\", \"no value\")",
     ]),
     Case.new("events", driver: "assert(f() == 12)"),
+    # The standalone interpreter is not part of the shard.
+    Case.new("files", skip: [
+      "while arg[i] do i = i - 1 end",
+      "progname = '\"' .. arg[i + 1] .. '\"'",
+      %({progname .. ' -e " "', "ok"},),
+      %({progname .. ' -e "os.exit(0, true)"', "ok"},),
+      %({progname .. ' -e "os.exit(20, true)"', "exit", 20},),
+      # Depends on the shell: bash runs the inner command in its place.
+      %({"sh -c 'kill -s HUP $$'", "exit"},),
+    ]),
     Case.new("gc"),
     Case.new("gengc"),
     Case.new("goto", strip: true),
@@ -104,14 +79,9 @@ module OfficialSuite
   # Files left out, with the reason.
   EXCLUDED = {
     "attrib" => "tests package.path and C modules",
-    "files"  => "tests the io and os libraries",
     "heavy"  => "allocates gigabytes; not part of all.lua",
     "main"   => "tests the standalone interpreter",
   }
-
-  @[Lua::Expose]
-  class FakeFile
-  end
 
   # Returns *source* with the lines holding each of *skip* commented out.
   def self.patch(source : String, skip : Array(String)) : String
@@ -134,16 +104,17 @@ module OfficialSuite
   # raises the `Lua::Error` of a failing check.
   def self.run(dir : String, kase : Case, dump : Bool) : Nil
     root = File.expand_path(dir)
-    exited = false
     lua = Lua::State.new(Lua::Library::All)
+    lua.file_system = Lua::FileSystem::Host.new
+    lua.env = ENV.to_h
+    # An empty pipe, which cannot seek, as standard input usually is.
+    stdin, input = IO.pipe
+    input.close
+    lua.stdin = stdin
     lua.module_loader do |name|
       path = resolve(root, "#{name}.lua")
       File.read(path) if File.exists?(path)
     end
-    lua["__write"] = ->(s : String, err : Bool) { (err ? STDERR : STDOUT) << s; nil }
-    lua["__read"] = ->(f : String) { File.read(resolve(root, f)) }
-    lua["__exit"] = -> { exited = true; nil }
-    lua["__stdin"] = FakeFile.new
     lua["_soft"] = kase.soft
     lua.eval(PRELUDE, "=prelude")
     lua.instruction_limit = INSTRUCTION_LIMIT
@@ -154,7 +125,6 @@ module OfficialSuite
       fn = lua.load(dump.first.as(Lua::Str).to_slice, "=#{file}")
     end
     lua.call(lua.load("local f = ...; #{kase.driver}", "=#{file} results"), fn)
-    raise "#{file} called os.exit" if exited
   end
 end
 

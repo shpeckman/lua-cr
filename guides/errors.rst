@@ -17,6 +17,8 @@ usable after any of them.
    * - ``Lua::LimitError``
      - a `memory or execution limit <sandboxing.rst>`_ is exceeded; a
        ``RuntimeError``
+   * - ``Lua::ExitError``
+     - Lua code calls ``os.exit``; a ``RuntimeError``
    * - ``Lua::ConversionError``
      - a value does not convert (see `Embedding <embedding.rst>`_)
 
@@ -93,6 +95,22 @@ it first:
      # runaway code
    rescue ex : Lua::RuntimeError
      # Lua error
+   end
+
+Exit
+----
+
+``os.exit`` raises ``Lua::ExitError`` from the running ``#call`` or
+``#eval``, with the message ``os.exit called``; ``#code`` is the status it
+asked for (``0`` for ``true`` or none, ``1`` for ``false``). Like a limit
+error, ``pcall`` cannot catch it, and the state stays usable:
+
+.. code-block:: crystal
+
+   begin
+     lua.eval("os.exit(3)")
+   rescue ex : Lua::ExitError
+     ex.code # => 3
    end
 
 Conversion errors

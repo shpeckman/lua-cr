@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.15 (2026-12-07)
+
+### Added
+
+- The `io` library, in the sandbox: the standard files read and write
+  the streams of the state, other files come from `State#file_system=`.
+- `Lua::FileSystem` with `FileSystem::Host` (optionally confined to a
+  root directory and read only) and `FileSystem::Memory`; without one,
+  files fail to open with `Permission denied`.
+- `dofile`, `loadfile`, `os.remove`, `os.rename`, `os.tmpname`,
+  `os.getenv` (over `State#env`), `os.setlocale` (the "C" locale) and
+  `os.exit`, which raises `Lua::ExitError` that `pcall` cannot catch.
+- `Lua::Library::Process`, opt-in: `io.popen` and `os.execute`.
+- The official suite runs `files.lua`.
+
 ## 0.1.14 (2026-12-07)
 
 ### Fixed

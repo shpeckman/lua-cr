@@ -61,6 +61,16 @@ module Lua
   class LimitError < RuntimeError
   end
 
+  # Raised when Lua code calls `os.exit`, which `pcall` in Lua cannot
+  # catch; `#code` is the exit status it asked for.
+  class ExitError < RuntimeError
+    getter code : Int32
+
+    protected def initialize(@code : Int32, message : Str, traceback : String?, handled : Bool)
+      super(message, Status::ERRRUN, traceback, handled: handled)
+    end
+  end
+
   # Unwinds native frames when a coroutine yields across them.
   private class YieldUnwind < Exception
     INSTANCE = new.tap(&.callstack=(Exception::CallStack.new))

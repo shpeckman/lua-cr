@@ -22,13 +22,20 @@ module Lua
       IPAIRS_AUX  = NativeFunction.new(->Base.ipairs_aux(Coroutine))
       PAIRS_CONT  = Continuation.new { |_, _, _| 4 }
       FINISH_CALL = Continuation.new { |co, status, extra| Base.finish_pcall(co, status, extra) }
+      DOFILE_CONT = Continuation.new { |co, _, _| co.arg_count - 1 }
+      STDIN_NAME  = Str.new("=stdin")
+      BOM         = Bytes[0xEF, 0xBB, 0xBF]
+      # Bytes read at a time from a file to load.
+      READ_SIZE = 64 * 1024
 
       FUNCTIONS = {
         {"assert", NativeFunction.new(->Base.b_assert(Coroutine))},
         {"collectgarbage", NativeFunction.new(->Base.b_collectgarbage(Coroutine))},
+        {"dofile", NativeFunction.new(->Base.b_dofile(Coroutine))},
         {"error", NativeFunction.new(->Base.b_error(Coroutine))},
         {"getmetatable", NativeFunction.new(->Base.b_getmetatable(Coroutine))},
         {"ipairs", NativeFunction.new(->Base.b_ipairs(Coroutine))},
+        {"loadfile", NativeFunction.new(->Base.b_loadfile(Coroutine))},
         {"load", NativeFunction.new(->Base.b_load(Coroutine))},
         {"next", NEXT},
         {"pairs", NativeFunction.new(->Base.b_pairs(Coroutine))},
@@ -349,6 +356,66 @@ module Lua
         co.push co[base]
         co[base] = nil
         2
+      end
+
+      # Reads the file *fname*, or the standard input when `nil`, through
+      # the file system of the state; raises the load error when it cannot.
+      private def self.read_file(co : Coroutine, fname : Str?) : Bytes
+        state = co.state
+        begin
+          io = fname ? state.files.open(fname.to_s, "r") : state.stdin
+        rescue ex : IO::Error
+          raise RuntimeError.new(Str.new("cannot open #{fname}: #{IoLib.error_message(ex)}"))
+        end
+        b = IO::Memory.new
+        buffer = Bytes.new(READ_SIZE)
+        begin
+          while (n = io.read(buffer)) > 0
+            b.write(buffer[0, n])
+            IoLib.count(co, b)
+          end
+        rescue ex : IO::Error
+          raise RuntimeError.new(Str.new("cannot read #{fname || "stdin"}: #{IoLib.error_message(ex)}"))
+        ensure
+          io.close if fname
+        end
+        b.to_slice
+      end
+
+      # Loads the file *fname*, or the standard input when `nil`, skipping
+      # a byte order mark and a first line starting with '#'
+      # ('luaL_loadfilex').
+      private def self.load_file(co : Coroutine, fname : Str?, mode : String?, env : Value) : Closure
+        source = read_file(co, fname)
+        source += BOM.size if source.size >= BOM.size && source[0, BOM.size] == BOM
+        if source.size > 0 && source[0] == '#'.ord
+          eol = source.index('\n'.ord.to_u8)
+          source = eol ? source + eol : Bytes.empty
+          source = "\n".to_slice if source.empty?
+          source = source[1..] if source.size > 1 && source[1] == 0x1b_u8
+        end
+        chunkname = fname ? Str.new("@#{fname}") : STDIN_NAME
+        co.state.load_chunk(source, chunkname, mode, env, trusted: false)
+      end
+
+      def self.b_loadfile(co : Coroutine) : Int32
+        fname = co.none_or_nil?(1) ? nil : co.check_str(1)
+        mode = load_mode(co, 2)
+        env = co.none?(3) ? co.state.globals : co.arg(3)
+        base = co.top
+        status = co.pcall(base, 0) { co.push load_file(co, fname, mode, env) }
+        return 1 if status.ok?
+        co.push co[base]
+        co[base] = nil
+        2
+      end
+
+      def self.b_dofile(co : Coroutine) : Int32
+        fname = co.none_or_nil?(1) ? nil : co.check_str(1)
+        co.set_top(1)
+        co.push load_file(co, fname, nil, co.state.globals)
+        co.call_k(0, MULTRET, 0_i64, DOFILE_CONT)
+        co.arg_count - 1
       end
 
       def self.b_assert(co : Coroutine) : Int32

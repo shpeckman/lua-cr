@@ -3,8 +3,8 @@ module Lua
   # binary chunks.
   #
   # `Sandbox`, the default, holds the libraries that cannot reach the host
-  # system or break the encapsulation of Lua code; `Debug` and
-  # `BinaryChunks` are opt-in.
+  # system or break the encapsulation of Lua code; `Debug`, `BinaryChunks`
+  # and `Process` are opt-in.
   @[Flags]
   enum Library
     # The basic functions: `print`, `pairs`, `pcall`, `load`, ...
@@ -21,9 +21,19 @@ module Lua
     # `require` and the `package` table; modules come from
     # `package.preload` and `State#module_loader=`, never from files.
     Package
-    # The time functions of `os`: `clock`, `date`, `difftime` and `time`.
+    # The `os` library. `os.remove`, `os.rename` and `os.tmpname` use
+    # `State#file_system`, `os.getenv` reads `State#env`, and `os.exit`
+    # raises `ExitError` from the running call; `os.execute` needs
+    # `Process`.
     Os
-    Sandbox = Base | Coroutine | Table | String | Math | Utf8 | Package | Os
+    # The `io` library over `State#stdin`, `State#stdout` and
+    # `State#stderr`; other files come from `State#file_system`. A read
+    # blocks until its stream has data, beyond `State#time_limit`.
+    Io
+    # Runs shell commands: `io.popen` and `os.execute`, with the streams of
+    # the state as their standard streams.
+    Process
+    Sandbox = Base | Coroutine | Table | String | Math | Utf8 | Package | Os | Io
   end
 
   # An independent Lua interpreter with its own global variables.
@@ -46,6 +56,7 @@ module Lua
       {Library::Package, Lib::Package},
       {Library::Coroutine, Lib::CoLib},
       {Library::Table, Lib::TabLib},
+      {Library::Io, Lib::IoLib},
       {Library::Os, Lib::OsLib},
       {Library::String, Lib::StrLib},
       {Library::Math, Lib::MathLib},
@@ -56,6 +67,7 @@ module Lua
     private CLOCK_INTERVAL            = 1024
     private INSTRUCTION_LIMIT_MESSAGE = "instruction limit exceeded"
     private TIME_LIMIT_MESSAGE        = "time limit exceeded"
+    private EXIT_MESSAGE              = "os.exit called"
 
     # Message handler of `#call`: records the traceback of the error.
     private TRACEBACK_HANDLER = NativeFunction.new(->(co : Coroutine) {
@@ -95,8 +107,11 @@ module Lua
     @work_left = WORK_STEPS
     # Message of the limit the running call exceeded.
     @limit_hit : String? = nil
+    # Status `os.exit` gave in the running call.
+    @exit_code : Int32? = nil
     # Whether `load` in Lua accepts binary chunks.
     @binary_chunks : Bool
+    protected getter libraries : Library
     # Coroutine running Lua code; `nil` when no call from Crystal runs.
     @running : Coroutine? = nil
     # Traceback the message handler of the outermost `#call` recorded.
@@ -115,6 +130,7 @@ module Lua
     # Lua::State.new(Lua::Library::Sandbox | Lua::Library::Debug) # with `debug`
     # ```
     def initialize(libraries : Library = Library::Sandbox)
+      @libraries = libraries
       @binary_chunks = libraries.binary_chunks?
       @globals = Table.new
       @loaded = Table.new
@@ -265,12 +281,13 @@ module Lua
 
     # Whether an execution limit is set.
     protected def limited? : Bool
-      !(@instruction_limit.nil? && @time_limit.nil? && @memory_limit.nil?)
+      !(@instruction_limit.nil? && @time_limit.nil? && @memory_limit.nil? && @exit_code.nil?)
     end
 
     # Resets the execution limits for a new call from Crystal.
     private def start_limits : Nil
       @limit_hit = nil
+      @exit_code = nil
       @instructions_left = @instruction_limit || 0_i64
       @deadline = Time.instant + (@time_limit || Time::Span.zero)
       @clock = CLOCK_INTERVAL
@@ -311,6 +328,15 @@ module Lua
         co.run_error(message)
       end
       check_memory(co)
+    end
+
+    # Ends the running call from Crystal with `ExitError` and *code*: the
+    # error repeats like a limit error, so `pcall` cannot absorb it.
+    protected def exit(co : Coroutine, code : Int32) : NoReturn
+      @exit_code = code
+      @limit_hit = EXIT_MESSAGE
+      co.limit_checks = true
+      co.run_error(EXIT_MESSAGE)
     end
 
     # Counts one step of a library function that loops without running

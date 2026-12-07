@@ -21,8 +21,9 @@ Needs Crystal >= 1.22. No other dependencies.
 ## Entry points
 
 - `Lua::State.new(libraries = Lua::Library::Sandbox)` — interpreter. Flags:
-  `Base Coroutine Table String Math Debug Utf8 BinaryChunks Package Os`;
-  `Sandbox` = all but `Debug` and `BinaryChunks`; `All`; `None`. Not thread-safe; one fiber
+  `Base Coroutine Table String Math Debug Utf8 BinaryChunks Package Os Io
+  Process`; `Sandbox` = all but `Debug`, `BinaryChunks` and `Process`;
+  `All`; `None`. Not thread-safe; one fiber
   at a time.
 - `#eval(source, chunkname = nil) : Lua::Value` — first result or `nil`.
 - `#load(source : String | Bytes, chunkname = nil) : Lua::Function` — compile
@@ -46,6 +47,11 @@ Needs Crystal >= 1.22. No other dependencies.
   `#module_loader { |name| ... }` — where `require` gets Lua source for
   modules not in `package.preload`; `nil` removes. The source runs as chunk
   `"@name"`.
+- `#file_system = Lua::FileSystem::Host.new(root = nil, read_only: false)`
+  or `Lua::FileSystem::Memory.new({"a.lua" => "..."})` — files for `io`,
+  `dofile`, `loadfile`, `os.remove`/`rename`/`tmpname`; `nil` (default)
+  denies all (`Permission denied`).
+- `#env` — `Hash(String, String)` `os.getenv` reads; empty by default.
 - `Lua.type_name(value)`, `Lua.truthy?(value)`.
 
 Chunk names: `"=name"` verbatim, `"@file.lua"` as file, else
@@ -76,6 +82,8 @@ All inherit `Lua::Error`; the state stays usable.
   proc).
 - `Lua::LimitError < RuntimeError` — `instruction limit exceeded` /
   `time limit exceeded` / `memory limit exceeded`; `pcall` cannot catch it. Rescue it first.
+- `Lua::ExitError < RuntimeError` — `os.exit` was called; `#code`.
+  `pcall` cannot catch it.
 - `Lua::ConversionError` — `number expected, got string at items[2].v`.
 
 Guide: `guides/errors.rst`.
@@ -98,9 +106,10 @@ Guides: `guides/embedding.rst` (conversion rules), `guides/exposing.rst`.
 
 ## Gotchas
 
-- No `io`, `dofile`, `loadfile`. `os` has only `clock`, `date`, `difftime`,
-  `time`. `require` never reads files: `package.preload` or
-  `module_loader`; `package.path`/`cpath` don't exist.
+- `io.popen`, `os.execute` only with `Lua::Library::Process`. `io.read`
+  on `#stdin` blocks beyond `time_limit`. `require` never reads files:
+  `package.preload` or `module_loader`; `package.path`/`cpath` don't
+  exist.
 - `debug` only with `Lua::Library::Debug`.
 - `memory_limit` ignores the Crystal objects behind userdata. Crystal
   library functions count as one instruction and are not interrupted by
@@ -114,6 +123,7 @@ Guides: `guides/embedding.rst` (conversion rules), `guides/exposing.rst`.
   run on them.
 - `math.random` is seeded randomly per state; use `math.randomseed(n)` for
   reproducible runs.
-- `print` → `#stdout`; `warn` → `#stderr`, off until `warn("@on")`.
+- `print`, `io.write` → `#stdout`; `io.read` ← `#stdin`; `warn` →
+  `#stderr`, off until `warn("@on")`.
 
 Differences from reference Lua: `guides/standard_library.rst`.

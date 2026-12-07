@@ -28,8 +28,10 @@ reference Lua.
 The ``debug`` library is loaded on request (``Lua::Library::Debug``; see
 `Sandboxing <sandboxing.rst>`_).
 
-The ``io`` library is not available. ``os`` has only ``clock``, ``date``,
-``difftime`` and ``time``; they behave as in reference Lua.
+The ``io`` and ``os`` libraries are complete over the streams, file system
+and environment the state gives them (see `Sandboxing
+<sandboxing.rst#files-and-the-host>`_); ``io.popen`` and ``os.execute``
+need ``Library::Process`` and run commands with ``/bin/sh``.
 
 Modules
 -------
@@ -69,8 +71,14 @@ Binary chunks are not verified; see `Untrusted code
 Differences from reference Lua
 ------------------------------
 
-- ``dofile`` and ``loadfile`` are absent and ``require`` does not search
-  files: Lua code cannot read files.
+- ``dofile``, ``loadfile`` and ``io`` use ``State#file_system``, and
+  ``require`` does not search files.
+- ``os.exit`` raises ``Lua::ExitError`` in the host instead of ending the
+  process; its ``close`` argument is ignored.
+- ``os.setlocale`` knows only the ``"C"`` locale: it returns ``"C"`` for
+  ``"C"``, ``"POSIX"``, ``""`` or no locale, and ``nil`` for any other.
+- ``io.read`` blocks beyond ``time_limit``, and ``setvbuf`` sizes apply only
+  to buffered streams.
 - Collections are full, never incremental: ``"collect"`` runs one, as
   does ``"step"`` once its work adds up to the memory in use (every step in
   generational mode), and an automatic one starts after the process

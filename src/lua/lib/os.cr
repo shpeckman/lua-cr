@@ -6,9 +6,9 @@ module Lua
   end
 
   private module Lib
-    # The time functions of the operating system library ('loslib.c'):
-    # `os.clock`, `os.date`, `os.difftime` and `os.time`, without access to
-    # files, processes or the environment.
+    # The operating system library ('loslib.c'). Files go through the file
+    # system of the state, `os.getenv` reads `State#env`, `os.exit` ends the
+    # running call and `os.execute` needs `Library::Process`.
     module OsLib
       NAME = Str.new("os")
 
@@ -16,8 +16,21 @@ module Lua
         {Str.new("clock"), NativeFunction.new(->OsLib.os_clock(Coroutine))},
         {Str.new("date"), NativeFunction.new(->OsLib.os_date(Coroutine))},
         {Str.new("difftime"), NativeFunction.new(->OsLib.os_difftime(Coroutine))},
+        {Str.new("exit"), NativeFunction.new(->OsLib.os_exit(Coroutine))},
+        {Str.new("getenv"), NativeFunction.new(->OsLib.os_getenv(Coroutine))},
+        {Str.new("remove"), NativeFunction.new(->OsLib.os_remove(Coroutine))},
+        {Str.new("rename"), NativeFunction.new(->OsLib.os_rename(Coroutine))},
+        {Str.new("setlocale"), NativeFunction.new(->OsLib.os_setlocale(Coroutine))},
         {Str.new("time"), NativeFunction.new(->OsLib.os_time(Coroutine))},
+        {Str.new("tmpname"), NativeFunction.new(->OsLib.os_tmpname(Coroutine))},
       }
+
+      EXECUTE = {Str.new("execute"), NativeFunction.new(->OsLib.os_execute(Coroutine))}
+
+      # Categories of `os.setlocale`.
+      LOCALE_CATEGORIES = {"all", "collate", "ctype", "monetary", "numeric", "time"}
+      # The only locale: numbers, dates and character classes follow "C".
+      C_LOCALE = Str.new("C")
 
       # Conversions `os.date` accepts, in blocks of growing length separated
       # by '|' ('LUA_STRFTIMEOPTIONS', C99).
@@ -45,9 +58,76 @@ module Lua
       }
 
       def self.open(state : State) : Nil
-        t = Table.new(0, FUNCTIONS.size)
+        t = Table.new(0, FUNCTIONS.size + 1)
         FUNCTIONS.each { |name, f| t.set(name, f) }
+        t.set(*EXECUTE) if state.libraries.process?
         state.register(NAME, t)
+      end
+
+      # Runs a shell command; without one, returns whether there is a shell
+      # ('os_execute').
+      def self.os_execute(co : Coroutine) : Int32
+        if co.none_or_nil?(1)
+          co.push File::Info.executable?(IoLib::SHELL)
+          return 1
+        end
+        cmd = co.check_str(1)
+        state = co.state
+        IoLib.flush_outputs(state)
+        status = ::Process.run(cmd.to_s, shell: true, input: state.stdin, output: state.stdout, error: state.stderr)
+        IoLib.exec_result(co, status)
+      rescue ex : IO::Error
+        IoLib.file_result(co, ex)
+      end
+
+      # Ends the running call from Crystal with `ExitError` ('os_exit').
+      def self.os_exit(co : Coroutine) : Int32
+        v = co.arg(1)
+        code = case v
+               when Bool then v ? 0 : 1
+               else           co.opt_integer(1, 0_i64).to_i32!
+               end
+        co.state.exit(co, code)
+      end
+
+      def self.os_getenv(co : Coroutine) : Int32
+        value = co.state.env[co.check_str(1).to_s]?
+        co.push value.try { |v| Str.new(v) }
+        1
+      end
+
+      def self.os_remove(co : Coroutine) : Int32
+        name = co.check_str(1)
+        co.state.files.remove(name.to_s)
+        IoLib.file_result(co, nil)
+      rescue ex : IO::Error
+        IoLib.file_result(co, ex, name)
+      end
+
+      def self.os_rename(co : Coroutine) : Int32
+        from = co.check_str(1)
+        to = co.check_str(2)
+        co.state.files.rename(from.to_s, to.to_s)
+        IoLib.file_result(co, nil)
+      rescue ex : IO::Error
+        IoLib.file_result(co, ex)
+      end
+
+      def self.os_tmpname(co : Coroutine) : Int32
+        co.push Str.new(co.state.files.tmpname)
+        1
+      rescue IO::Error
+        co.error("unable to generate a unique filename")
+      end
+
+      # Returns "C" when asked for the "C" locale, the current one, or the
+      # native one, which is also "C"; `nil` for any other locale
+      # ('os_setlocale').
+      def self.os_setlocale(co : Coroutine) : Int32
+        locale = co.none_or_nil?(1) ? nil : co.check_str(1).to_s
+        co.check_option(2, "all", LOCALE_CATEGORIES)
+        co.push locale.nil? || locale.in?("", "C", "POSIX") ? C_LOCALE : nil
+        1
       end
 
       # Returns the processor time the program used, in seconds ('os_clock').

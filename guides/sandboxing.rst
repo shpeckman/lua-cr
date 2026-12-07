@@ -38,10 +38,14 @@ flags:
    * - ``Package``
      - ``require`` and ``package``, without access to files
    * - ``Os``
-     - ``os.clock``, ``os.date``, ``os.difftime`` and ``os.time``
+     - ``os``, without ``os.execute``
+   * - ``Io``
+     - ``io``, without ``io.popen``
+   * - ``Process``
+     - ``io.popen`` and ``os.execute``, which run shell commands
    * - ``Sandbox``
      - ``Base``, ``Coroutine``, ``Table``, ``String``, ``Math``, ``Utf8``,
-       ``Package``, ``Os``
+       ``Package``, ``Os``, ``Io``
    * - ``All``
      - every library
    * - ``None``
@@ -49,17 +53,51 @@ flags:
 
 The default, ``Sandbox``, holds the libraries that cannot reach the host
 system or break the encapsulation of Lua code. ``debug`` can read and change
-any local variable, upvalue or metatable, so it is opt-in:
+any local variable, upvalue or metatable, and ``Process`` runs any command
+of the host, so they are opt-in:
 
 .. code-block:: crystal
 
    Lua::State.new(Lua::Library::Sandbox | Lua::Library::Debug)
    Lua::State.new(Lua::Library::Base | Lua::Library::Math)
 
-No library reads files: ``dofile``, ``loadfile`` and ``io`` are absent,
-``os`` has only its time functions, and ``require`` gets modules only from
-``package.preload`` and the module loader the host sets (see `Standard
-library <standard_library.rst#modules>`_).
+Files and the host
+------------------
+
+Lua code reaches only what the state hands it:
+
+- ``io.read``, ``io.write``, ``print`` and warnings use ``#stdin``,
+  ``#stdout`` and ``#stderr``. A read blocks until its stream has data and
+  is not interrupted by ``time_limit``: give untrusted code an ``IO`` that
+  never waits, such as an ``IO::Memory``.
+- ``io.open``, ``io.lines``, ``io.input``, ``io.output``, ``io.tmpfile``,
+  ``os.remove``, ``os.rename``, ``os.tmpname``, ``dofile`` and ``loadfile``
+  use the file system of the state. Without one, the default, every file
+  fails to open with ``Permission denied``.
+- ``os.getenv`` reads ``#env``, a ``Hash(String, String)``, empty by
+  default.
+- ``require`` gets modules only from ``package.preload`` and the module
+  loader the host sets (see `Standard library
+  <standard_library.rst#modules>`_).
+
+.. code-block:: crystal
+
+   lua.file_system = Lua::FileSystem::Host.new("data", read_only: true)
+   lua.file_system = Lua::FileSystem::Memory.new({"init.lua" => "return 1"})
+   lua.env = {"LANG" => "C"}
+
+``FileSystem::Host.new(root = nil, *, read_only = false)`` uses the files of
+the host. With a ``root``, every path is relative to it: ``/`` names the
+root, ``..`` stops there and symbolic links leading outside it fail.
+``read_only`` refuses writes, removals and renames with ``Read-only file
+system``. ``FileSystem::Memory`` keeps files in memory: ``fs["name"]?``
+returns their bytes and ``fs["name"] = data`` sets them. A subclass of
+``Lua::FileSystem`` defines ``open(path, mode) : IO``, ``remove``,
+``rename`` and ``tmpname``, raising ``File::Error`` for failures.
+
+``os.exit`` ends the running ``#call`` or ``#eval`` with ``Lua::ExitError``,
+whose ``#code`` is the requested status; ``pcall`` cannot catch it. Closing
+the state is the host's choice, as the process never exits.
 
 Execution limits
 ----------------
