@@ -3,6 +3,8 @@
 .PHONY: all help spec official format lint docs
 
 LUA_TESTS ?= .lua-tests/lua-5.5.1-tests
+LUA_TESTS_URL := https://www.lua.org/tests/lua-5.5.1-tests.tar.gz
+LUA_TESTS_SHA256 := da07b543872dc0bb2ff12aabd0c248578d78df3eb6b67efdc537a46d455c7f31
 
 all: help
 
@@ -15,9 +17,16 @@ spec:               ## Run spec suite
 official: $(LUA_TESTS) ## Run spec suite with the official Lua 5.5.1 tests
 	LUA_TESTS=$(abspath $(LUA_TESTS)) crystal spec --release spec/lua/official_spec.cr
 
+# Downloads and verifies into a scratch directory, then moves the result in
+# place, so an interrupted download never leaves a partial $(LUA_TESTS).
 $(LUA_TESTS):
-	mkdir -p $(dir $(LUA_TESTS))
-	curl -sSfL https://www.lua.org/tests/lua-5.5.1-tests.tar.gz | tar xz -C $(dir $(LUA_TESTS))
+	rm -rf $@.tmp
+	mkdir -p $@.tmp
+	curl -sSfL -o $@.tmp/tests.tar.gz $(LUA_TESTS_URL)
+	echo "$(LUA_TESTS_SHA256)  $@.tmp/tests.tar.gz" | sha256sum -c --quiet -
+	tar xzf $@.tmp/tests.tar.gz -C $@.tmp
+	mv $@.tmp/lua-5.5.1-tests $@
+	rm -rf $@.tmp
 
 format:             ## Format sources and specs
 	crystal tool format src spec

@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- `make official` verifies the downloaded test suite against its published
+  SHA-256 and never leaves a partial download behind.
+- The official suite run checks what `calls.lua`, `locals.lua`,
+  `events.lua` and `verybig.lua` return, fails when a test reaches
+  `os.exit`, runs `big.lua` outside soft mode, and includes the checks
+  the suite marks non-portable (`%a` of infinities and NaN, `0^-n`,
+  `math.fmod` with infinities).
+- The standard library guide says that `debug.upvalueid` and the `nups`
+  field of `debug.getinfo` see no upvalues in Crystal functions.
+
+## 0.1.3 (2026-12-07)
+
+### Added
+
+- `make official` downloads the official Lua 5.5.1 test suite and runs 23
+  of its files, from source and as `string.dump` round trips.
+- The standard library guide notes that there is no light userdata.
+
 ## 0.1.2 (2026-12-06)
 
 ### Changed
