@@ -220,7 +220,7 @@ module Bench
       @dirty = !Bench.capture("git", ["-C", ROOT, "status", "--porcelain"]).blank?
       @date = Time.utc.to_rfc3339
       @crystal = Crystal::VERSION
-      @cpu = File.read("/proc/cpuinfo")[/^model name\s*:\s*(.+)$/m, 1]? || "unknown"
+      @cpu = File.read("/proc/cpuinfo")[/^model name\s*:\s*([^\n]+)/m, 1]? || "unknown"
       @gc_initial_heap_size = ENV["GC_INITIAL_HEAP_SIZE"]?
     end
   end
