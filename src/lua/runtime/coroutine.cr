@@ -253,6 +253,7 @@ module Lua
     # Returns the new frame of a Lua function; a native function runs to
     # completion (or yields, see `#status`) and returns `nil`
     # ('luaD_precall').
+    @[AlwaysInline]
     protected def precall(func : Int32, nresults : Int32) : CallInfo?
       status = (nresults + 1).to_u32!
       loop do

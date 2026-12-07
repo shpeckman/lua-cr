@@ -59,6 +59,20 @@ without metamethods. ``#globals`` returns the table of globals.
 
 `Embedding <embedding.rst>`_ lists the conversions.
 
+Output
+------
+
+``print`` writes to ``#stdout``, warnings go to ``#stderr``, and
+``debug.debug`` reads commands from ``#stdin``. They default to the
+process's ``STDOUT``, ``STDERR`` and ``STDIN``; set any ``IO`` to capture
+them:
+
+.. code-block:: crystal
+
+   lua.stdout = out = IO::Memory.new
+   lua.eval("print('hi')")
+   out.to_s # => "hi\n"
+
 Chunk names
 -----------
 

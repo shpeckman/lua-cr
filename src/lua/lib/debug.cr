@@ -359,13 +359,14 @@ module Lua
         1
       end
 
-      # Runs the lines read from the standard input until "cont" or the end
+      # Runs the lines read from the input of the state until "cont" or the end
       # of the input ('db_debug').
       def self.db_debug(co : Coroutine) : Int32
+        state = co.state
         loop do
-          STDERR << PROMPT
-          STDERR.flush
-          line = STDIN.gets(chomp: false)
+          state.stderr << PROMPT
+          state.stderr.flush
+          line = state.stdin.gets(chomp: false)
           return 0 if line.nil? || line == "cont\n"
           base = co.top
           status = co.pcall(base, 0) do
@@ -374,9 +375,9 @@ module Lua
             co.call_noyield(base, 0)
           end
           unless status.ok?
-            STDERR.write(co.to_display(co.stack[co.top - 1]).to_slice)
-            STDERR << '\n'
-            STDERR.flush
+            state.stderr.write(co.to_display(co.stack[co.top - 1]).to_slice)
+            state.stderr << '\n'
+            state.stderr.flush
           end
           co.set_top(0)
         end

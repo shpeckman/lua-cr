@@ -157,8 +157,9 @@ module Lua
       end
     end
 
-    # Overwrites the value of *key* when its current value is not `nil`;
-    # returns whether it did.
+    # Overwrites the value of *key* when its current value is not `nil`, or
+    # when it is an empty array slot and the metatable has no `__newindex`;
+    # returns whether it did ('luaH_fastseti').
     protected def replace?(key : Value, value : Value) : Bool
       case key
       when Int64 then replace_int?(key, value)
@@ -180,12 +181,20 @@ module Lua
     protected def replace_int?(key : Int64, value : Value) : Bool
       u = key.to_u64! &- 1_u64
       if u < @asize
-        return false if arr_empty?(u)
+        return false if arr_empty?(u) && !no_newindex?
         arr_set(u, value)
         true
       else
         replace_slot?(find_int(key), value)
       end
+    end
+
+    # Whether the metatable is known to have no `__newindex`, so a store
+    # may fill an empty slot ('checknoTM').
+    @[AlwaysInline]
+    private def no_newindex? : Bool
+      mt = @metatable
+      mt.nil? || mt.tm_flags & (1_u8 << TM::NEWINDEX.value) != 0
     end
 
     # Sets the raw value of *key*; *key* must not be `nil` or NaN

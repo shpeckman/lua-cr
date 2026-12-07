@@ -81,8 +81,8 @@ Exceeding a limit raises ``Lua::LimitError`` with the message
 catch it: ``pcall`` and ``xpcall`` pass it on. A library function written in
 Crystal, such as ``string.rep``, counts as one instruction and finishes
 before the time limit applies. Pattern matching (``string.find``,
-``match``, ``gmatch`` and ``gsub``) is the exception: it counts its steps as
-instructions and stops at either limit.
+``match``, ``gmatch`` and ``gsub``) and ``table.sort`` are the exceptions:
+they count their steps as instructions and stop at either limit.
 
 Memory limit
 ------------

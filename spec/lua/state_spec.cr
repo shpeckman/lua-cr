@@ -59,6 +59,34 @@ describe Lua::State do
     end
   end
 
+  describe "#stdout=" do
+    it "receives what print writes" do
+      lua = Lua::State.new
+      lua.stdout = out = IO::Memory.new
+      lua.eval("print('a', 1, nil)")
+      out.to_s.should eq "a\t1\tnil\n"
+    end
+  end
+
+  describe "#stderr=" do
+    it "receives warnings" do
+      lua = Lua::State.new
+      lua.stderr = err = IO::Memory.new
+      lua.eval("warn('@on') warn('a', 'b') warn('c')")
+      err.to_s.should eq "Lua warning: ab\nLua warning: c\n"
+    end
+  end
+
+  describe "#stdin=" do
+    it "feeds debug.debug" do
+      lua = Lua::State.new(Lua::Library::Sandbox | Lua::Library::Debug)
+      lua.stdin = IO::Memory.new("x = 1 + 1\nerror('boom')\ncont\n")
+      lua.stderr = err = IO::Memory.new
+      lua.eval("debug.debug() return x").should eq 2
+      err.to_s.should eq "lua_debug> lua_debug> (debug command):1: boom\nlua_debug> "
+    end
+  end
+
   describe "#load" do
     it "compiles without running" do
       lua = Lua::State.new

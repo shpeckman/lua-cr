@@ -84,8 +84,8 @@ Differences from reference Lua
   coroutine stacks, metatables): a value held only by Crystal code can be
   cleared from weak tables, and its ``__gc`` can run while Crystal still
   uses it.
-- ``print`` writes to ``STDOUT``; ``warn`` (after ``warn("@on")``) writes to
-  ``STDERR``.
+- ``print`` writes to ``State#stdout``; ``warn`` (after ``warn("@on")``)
+  writes to ``State#stderr``. They default to ``STDOUT`` and ``STDERR``.
 - ``string.upper``, ``string.lower`` and the pattern character classes use
   the "C" locale.
 - Floats parse under any C locale the host sets; ``tostring`` follows that
@@ -102,4 +102,5 @@ Differences from reference Lua
   registry table (``debug.getregistry()._HOOKKEY`` does not exist).
 - Tracebacks end at the outermost Lua call; they have no ``[C]: in ?`` line
   for the host program.
-- ``debug.debug`` reads commands from ``STDIN`` and writes to ``STDERR``.
+- ``debug.debug`` reads commands from ``State#stdin`` and writes to
+  ``State#stderr``.

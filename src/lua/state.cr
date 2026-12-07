@@ -35,8 +35,10 @@ module Lua
   #
   # A `State` is not thread-safe: use it from one fiber at a time.
   class State
-    private LOADED_G_KEY  = Str.new("_G")
-    private LOADED_KEY    = Str.new("_LOADED")
+    private LOADED_G_KEY = Str.new("_G")
+    private LOADED_KEY   = Str.new("_LOADED")
+    # Steps of a library function counted together as instructions.
+    private WORK_STEPS    = 256
     private GLOBAL_PREFIX = "_G."
     # Standard libraries, in 'linit.c' order.
     private LIBRARIES = {
@@ -71,6 +73,15 @@ module Lua
     @type_metatables = StaticArray(Table?, 6).new(nil)
     @warn_mode = WarnMode::Off
 
+    # Returns the output `print` writes to; `STDOUT` by default.
+    property stdout : IO = STDOUT
+    # Returns the output warnings and `debug.debug` write to; `STDERR` by
+    # default.
+    property stderr : IO = STDERR
+    # Returns the input `debug.debug` reads commands from; `STDIN` by
+    # default.
+    property stdin : IO = STDIN
+
     # Returns the maximum number of VM instructions a `#call` or `#eval` may
     # run, or `nil` for no limit.
     getter instruction_limit : Int64? = nil
@@ -80,6 +91,8 @@ module Lua
     @instructions_left = 0_i64
     @deadline = Time.instant
     @clock = 0
+    # Library steps left before they count as instructions.
+    @work_left = WORK_STEPS
     # Message of the limit the running call exceeded.
     @limit_hit : String? = nil
     # Whether `load` in Lua accepts binary chunks.
@@ -113,9 +126,10 @@ module Lua
     # removes the limit.
     #
     # Exceeding the limit raises `LimitError`. The count covers the Lua code
-    # the call runs, including coroutines and nested calls from Crystal;
-    # library functions written in Crystal, such as `string.rep`, count as
-    # one instruction.
+    # the call runs, including coroutines and nested calls from Crystal.
+    # Pattern matching and sorting count their steps; other library
+    # functions written in Crystal, such as `string.rep`, count as one
+    # instruction.
     def instruction_limit=(limit : Int) : Int
       @instruction_limit = limit.to_i64
       limit
@@ -130,8 +144,8 @@ module Lua
     # removes the limit.
     #
     # Exceeding the limit raises `LimitError`. The time is checked between
-    # VM instructions, so a long-running library function written in Crystal
-    # finishes before the limit applies.
+    # VM instructions and during pattern matching and sorting; other library
+    # functions written in Crystal finish before the limit applies.
     def time_limit=(limit : Time::Span?) : Time::Span?
       @time_limit = limit
     end
@@ -236,6 +250,7 @@ module Lua
       @instructions_left = @instruction_limit || 0_i64
       @deadline = Time.instant + (@time_limit || Time::Span.zero)
       @clock = CLOCK_INTERVAL
+      @work_left = WORK_STEPS
       main.limit_checks = limited?
     end
 
@@ -258,11 +273,16 @@ module Lua
       check_memory(co)
     end
 
-    # Counts *steps* units of work a library function did as instructions
-    # and checks the limits, like *steps* calls of `#check_limits` that read
-    # the clock once.
-    protected def check_work(co : Coroutine, steps : Int32) : Nil
-      @instructions_left -= steps - 1 if @instruction_limit
+    # Counts one step of a library function that loops without running
+    # Lua code, such as pattern matching or sorting, toward the limits;
+    # every `WORK_STEPS` steps count as that many instructions and the
+    # limits are checked.
+    @[AlwaysInline]
+    protected def count_step(co : Coroutine) : Nil
+      return unless co.limit_checks?
+      return if (@work_left -= 1) > 0
+      @work_left = WORK_STEPS
+      @instructions_left -= WORK_STEPS - 1 if @instruction_limit
       @clock = 1 if @time_limit
       check_limits(co)
     end
@@ -364,13 +384,13 @@ module Lua
         return
       end
       return if @warn_mode.off?
-      STDERR << "Lua warning: " if @warn_mode.on?
-      STDERR.write bytes
+      @stderr << "Lua warning: " if @warn_mode.on?
+      @stderr.write bytes
       if tocont
         @warn_mode = WarnMode::Continued
       else
-        STDERR << '\n'
-        STDERR.flush
+        @stderr << '\n'
+        @stderr.flush
         @warn_mode = WarnMode::On
       end
     end

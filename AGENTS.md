@@ -37,6 +37,8 @@ Needs Crystal >= 1.22. No other dependencies.
 - `#memory_limit=` — bytes all values of the state may take (estimate, may
   overshoot by 1/8); `nil` removes. Stays exceeded until the state holds
   less: free globals before the next call.
+- `#stdout=`, `#stderr=`, `#stdin=` — any `IO` for `print`, warnings and
+  `debug.debug`; default `STDOUT`, `STDERR`, `STDIN`.
 - `#module_loader = ->(name : String) { source_or_nil }` or
   `#module_loader { |name| ... }` — where `require` gets Lua source for
   modules not in `package.preload`; `nil` removes. The source runs as chunk
@@ -100,7 +102,7 @@ Guides: `guides/embedding.rst` (conversion rules), `guides/exposing.rst`.
 - `memory_limit` ignores the Crystal objects behind userdata. Crystal
   library functions count as one instruction and are not interrupted by
   `time_limit`, except pattern matching (`find`, `match`, `gmatch`,
-  `gsub`), which counts its steps.
+  `gsub`) and `table.sort`, which count their steps.
 - Binary chunks are not verified, so `load` in Lua refuses them unless the
   state has `Lua::Library::BinaryChunks`: `attempt to load a binary chunk
   (binary chunks are disabled)`. `State#load` always accepts them.
@@ -109,6 +111,6 @@ Guides: `guides/embedding.rst` (conversion rules), `guides/exposing.rst`.
   run on them.
 - `math.random` is seeded randomly per state; use `math.randomseed(n)` for
   reproducible runs.
-- `print` → `STDOUT`; `warn` → `STDERR`, off until `warn("@on")`.
+- `print` → `#stdout`; `warn` → `#stderr`, off until `warn("@on")`.
 
 Differences from reference Lua: `guides/standard_library.rst`.

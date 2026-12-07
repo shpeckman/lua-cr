@@ -39,6 +39,13 @@ describe Lua::State do
       expect_raises(Lua::LimitError) { lua.eval("pcall(function() while true do end end) return 1") }
     end
 
+    it "counts the comparisons of table.sort" do
+      lua = Lua::State.new
+      lua.instruction_limit = 300_000
+      lua.eval("t = {} for i = 1, 30000 do t[i] = -i end")
+      expect_raises(Lua::LimitError, "instruction limit exceeded") { lua.eval("return pcall(table.sort, t)") }
+    end
+
     it "counts the steps of a pattern match" do
       lua = Lua::State.new
       lua.instruction_limit = 100_000

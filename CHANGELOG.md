@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.13 (2026-12-07)
+
+### Added
+
+- `State#stdout=`, `#stderr=` and `#stdin=` redirect `print`, warnings
+  and `debug.debug` to any `IO`.
+
+### Changed
+
+- `table.sort` counts its comparisons against `instruction_limit` and
+  checks `time_limit`.
+- Storing into an empty slot of a table's array part takes the fast
+  path when the table has no `__newindex`; filling an array is up to
+  twice as fast. Lua function calls are about 5% faster.
+
 ## 0.1.12 (2026-12-07)
 
 ### Added

@@ -57,12 +57,13 @@ module Lua
 
       def self.b_print(co : Coroutine) : Int32
         n = co.arg_count
+        out = co.state.stdout
         1.upto(n) do |i|
-          STDOUT.write_byte('\t'.ord.to_u8) if i > 1
-          STDOUT.write co.to_display(co.arg(i)).to_slice
+          out.write_byte('\t'.ord.to_u8) if i > 1
+          out.write co.to_display(co.arg(i)).to_slice
         end
-        STDOUT.write_byte('\n'.ord.to_u8)
-        STDOUT.flush
+        out.write_byte('\n'.ord.to_u8)
+        out.flush
         0
       end
 

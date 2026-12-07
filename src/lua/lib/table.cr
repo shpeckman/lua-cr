@@ -263,8 +263,11 @@ module Lua
         # Returns whether *a* sorts before *b* ('sort_comp').
         private def less?(a : Value, b : Value) : Bool
           cmp = @cmp
-          return @co.less_than?(a, b) if cmp.nil?
           co = @co
+          if cmp.nil?
+            co.state.count_step(co)
+            return co.less_than?(a, b)
+          end
           func = co.top
           co.push cmp
           co.push a

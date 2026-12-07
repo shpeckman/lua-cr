@@ -3,10 +3,6 @@ module Lua
     module StrLib
       # --- Pattern matching --------------------------------------------------
 
-      # Matching steps counted as instructions between two checks of the
-      # execution limits.
-      private MATCH_STEPS = 256
-
       # Maximum number of captures of a pattern ('LUA_MAXCAPTURES').
       MAXCAPTURES = 32
 
@@ -62,8 +58,6 @@ module Lua
         @p_end : Int32
         @level : Int32 = 0
         @matchdepth : Int32 = MAXCCALLS
-        # Matching steps left before the next check of the execution limits.
-        @steps = MATCH_STEPS
         @cap_init = StaticArray(Int32, MAXCAPTURES).new(0)
         @cap_len = StaticArray(Int32, MAXCAPTURES).new(0)
 
@@ -238,10 +232,7 @@ module Lua
         # the end of the match or -1 ('match').
         def match(s : Int32, p : Int32) : Int32
           @co.error("pattern too complex") if @matchdepth == 0
-          if (@steps -= 1) == 0
-            @steps = MATCH_STEPS
-            @co.state.check_work(@co, MATCH_STEPS) if @co.limit_checks?
-          end
+          @co.state.count_step(@co)
           @matchdepth -= 1
           while p != @p_end
             default = false
