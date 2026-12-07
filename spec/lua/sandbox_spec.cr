@@ -3,7 +3,11 @@ require "../spec_helper"
 describe Lua::State do
   describe ".new" do
     it "opens the sandbox libraries by default" do
-      run("return type(string), type(table), type(math), type(coroutine), type(utf8), type(print), debug").should eq ["table", "table", "table", "table", "table", "function", nil]
+      run("return type(string), type(table), type(math), type(coroutine), type(utf8), type(os), type(require), type(print), debug").should eq ["table", "table", "table", "table", "table", "table", "function", "function", nil]
+    end
+
+    it "opens only the time functions of os" do
+      run("return os.execute, os.exit, os.getenv, os.remove, type(os.time)").should eq [nil, nil, nil, nil, "function"]
     end
 
     it "opens only the selected libraries" do
@@ -33,6 +37,14 @@ describe Lua::State do
       lua = Lua::State.new
       lua.instruction_limit = 10_000
       expect_raises(Lua::LimitError) { lua.eval("pcall(function() while true do end end) return 1") }
+    end
+
+    it "counts the steps of a pattern match" do
+      lua = Lua::State.new
+      lua.instruction_limit = 100_000
+      expect_raises(Lua::LimitError, "instruction limit exceeded") do
+        lua.eval("return pcall(string.find, string.rep('a', 22), string.rep('.-', 12) .. 'b')")
+      end
     end
 
     it "covers coroutines" do
@@ -68,6 +80,14 @@ describe Lua::State do
       lua = Lua::State.new
       lua.time_limit = 20.milliseconds
       expect_raises(Lua::LimitError, "time limit exceeded") { lua.eval("while true do end") }
+    end
+
+    it "stops a slow pattern match" do
+      lua = Lua::State.new
+      lua.time_limit = 20.milliseconds
+      expect_raises(Lua::LimitError, "time limit exceeded") do
+        lua.eval("return pcall(string.find, string.rep('a', 22), string.rep('.-', 12) .. 'b')")
+      end
     end
 
     it "is removed with nil" do

@@ -6,6 +6,40 @@ module Lua
 
     @exposed_metatables = {} of Bridge::Members => Table
 
+    # The module loader as a Lua function, for `require`.
+    protected getter module_loader_function : Function? = nil
+
+    # Sets the function `require` in Lua calls with the name of a module
+    # that is neither loaded nor in `package.preload`; it returns the Lua
+    # source of the module, or `nil` when there is no such module. `nil`
+    # removes the loader.
+    #
+    # ```
+    # lua.module_loader = ->(name : String) { MODULES[name]? }
+    # lua.eval("return require('greet').hello()")
+    # ```
+    #
+    # Needs `Library::Package`. The source compiles as a chunk named
+    # `"@name"` and runs with the module name and the name again as
+    # arguments. An exception the loader raises becomes a Lua error, as for
+    # any proc.
+    def module_loader=(loader : Proc(String, String?)?) : Proc(String, String?)?
+      @module_loader_function = loader.try &.to_lua(self).as(Function)
+      loader
+    end
+
+    # :ditto:
+    #
+    # ```
+    # lua.module_loader do |name|
+    #   path = "scripts/#{name}.lua"
+    #   File.read(path) if File.exists?(path)
+    # end
+    # ```
+    def module_loader(&loader : String -> String?) : Nil
+      self.module_loader = loader
+    end
+
     # Returns the value of the global variable *name* converted to *type*,
     # without metamethods.
     #

@@ -35,8 +35,13 @@ flags:
      - ``utf8``
    * - ``BinaryChunks``
      - lets ``load`` in Lua accept binary chunks
+   * - ``Package``
+     - ``require`` and ``package``, without access to files
+   * - ``Os``
+     - ``os.clock``, ``os.date``, ``os.difftime`` and ``os.time``
    * - ``Sandbox``
-     - ``Base``, ``Coroutine``, ``Table``, ``String``, ``Math``, ``Utf8``
+     - ``Base``, ``Coroutine``, ``Table``, ``String``, ``Math``, ``Utf8``,
+       ``Package``, ``Os``
    * - ``All``
      - every library
    * - ``None``
@@ -51,8 +56,10 @@ any local variable, upvalue or metatable, so it is opt-in:
    Lua::State.new(Lua::Library::Sandbox | Lua::Library::Debug)
    Lua::State.new(Lua::Library::Base | Lua::Library::Math)
 
-No library reads files: ``dofile``, ``loadfile``, ``require``, ``io``,
-``os`` and ``package`` are absent.
+No library reads files: ``dofile``, ``loadfile`` and ``io`` are absent,
+``os`` has only its time functions, and ``require`` gets modules only from
+``package.preload`` and the module loader the host sets (see `Standard
+library <standard_library.rst#modules>`_).
 
 Execution limits
 ----------------
@@ -73,7 +80,9 @@ Exceeding a limit raises ``Lua::LimitError`` with the message
 ``instruction limit exceeded`` or ``time limit exceeded``. Lua code cannot
 catch it: ``pcall`` and ``xpcall`` pass it on. A library function written in
 Crystal, such as ``string.rep``, counts as one instruction and finishes
-before the time limit applies.
+before the time limit applies. Pattern matching (``string.find``,
+``match``, ``gmatch`` and ``gsub``) is the exception: it counts its steps as
+instructions and stops at either limit.
 
 Memory limit
 ------------

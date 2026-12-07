@@ -169,6 +169,21 @@ describe "basic functions" do
       LUA
   end
 
+  it "frees the stack a coroutine no longer uses" do
+    run(<<-LUA).should eq [true]
+      local co = coroutine.wrap(function()
+        local function f(n) if n > 0 then return 1 + f(n - 1) end coroutine.yield() return 0 end
+        f(100000)
+      end)
+      co()
+      collectgarbage()
+      local deep = collectgarbage("count")
+      co()
+      collectgarbage()
+      return collectgarbage("count") < deep / 10
+      LUA
+  end
+
   it "fails collectgarbage inside a finalizer" do
     run(<<-LUA).should eq [nil, -1]
       local r1, r2

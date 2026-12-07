@@ -57,8 +57,9 @@ end
 ## Caveats
 
 - A state is not thread-safe: use it from one fiber at a time.
-- The default libraries exclude `debug`; `io`, `os` and `package` are not
-  available yet.
+- The default libraries exclude `debug`; `io` is not available, `os` has
+  only its time functions, and `require` finds modules only in
+  `package.preload` and through `State#module_loader=`.
 - Binary chunks are not verified, so `load` in Lua refuses them unless the
   state has `Lua::Library::BinaryChunks`; `State#load` always accepts them.
 - The collector only sees values reachable from Lua: a value held only by

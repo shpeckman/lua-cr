@@ -311,14 +311,20 @@ module Lua
     include Collectable
 
     protected def trace(walk : Collector) : Nil
+      @top.times { |i| walk.mark @stack[i] }
+      walk.mark hook_function
+      if walk.weak?
+        # A collection frees the unused part of the stack and the cached
+        # call records, as 'traversethread' does.
+        shrink_stack
+        (@top...@stack_size + EXTRA_STACK).each { |i| @stack[i] = nil }
+      end
       walk.add instance_sizeof(Coroutine) + (@stack_size + EXTRA_STACK).to_i64 * sizeof(Value)
       ci = @base_ci
       while ci
         walk.add instance_sizeof(CallInfo)
         ci = ci.next
       end
-      @top.times { |i| walk.mark @stack[i] }
-      walk.mark hook_function
     end
   end
 

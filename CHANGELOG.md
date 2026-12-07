@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.1.12 (2026-12-07)
+
+### Added
+
+- `require` and `package` (`Library::Package`, in `Sandbox`): modules come
+  from `package.preload` and from `State#module_loader=`, which returns
+  their Lua source; no file access.
+- `os.clock`, `os.date`, `os.difftime` and `os.time` (`Library::Os`, in
+  `Sandbox`).
+
+### Changed
+
+- Pattern matching (`string.find`, `match`, `gmatch`, `gsub`) counts its
+  steps against `instruction_limit` and checks `time_limit`, so a slow
+  pattern can no longer outrun the limits.
+- A limit exceeded inside a `pcall` that ends the call now raises
+  `LimitError` even when the chunk returns normally.
+- Collections free the unused part of coroutine stacks.
+
 ## 0.1.10 (2026-12-07)
 
 ### Added

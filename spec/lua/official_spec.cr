@@ -11,29 +11,13 @@ module OfficialSuite
   # Turns a runaway loop into a failure instead of a hang.
   INSTRUCTION_LIMIT = 3_000_000_000_i64
 
-  # Stands in for the host libraries the suite needs: `require` loads the
-  # suite's own modules, and `io`/`os` provide only the few functions the
-  # selected files call. `os.exit` records the call, so a test that reaches
-  # an "unreachable" exit fails even when a `pcall` catches its error.
+  # Stands in for the host libraries the suite needs: `io` and `os` get
+  # only the few functions the selected files call. `os.exit` records the
+  # call, so a test that reaches an "unreachable" exit fails even when a
+  # `pcall` catches its error.
   PRELUDE = <<-LUA
     _port = false
     function Message() end
-    package = {preload = {}, path = "./?.lua", cpath = "", loaded = {
-      _G = _G, string = string, table = table, math = math,
-      coroutine = coroutine, debug = debug, utf8 = utf8}}
-    function require(name)
-      local loaded = package.loaded
-      if loaded[name] ~= nil then return loaded[name] end
-      local loader, data = package.preload[name], ":preload:"
-      if loader == nil and __exists(name .. ".lua") then
-        loader, data = function() return dofile(name .. ".lua") end, "./" .. name .. ".lua"
-      end
-      if loader == nil then error("module '" .. name .. "' not found") end
-      local m = loader(name, data)
-      if m ~= nil then loaded[name] = m end
-      if loaded[name] == nil then loaded[name] = true end
-      return loaded[name], data
-    end
     function dofile(name) return assert(load(__read(name), "@" .. name))() end
     local function file(err)
       local f = {}
@@ -57,14 +41,12 @@ module OfficialSuite
     end
     function io.write(...) return output:write(...) end
     rawset(getmetatable(io.stdin), "__name", "FILE*")
-    os = {clock = __clock,
-          time = function() return math.floor(__clock()) end,
-          getenv = function() return nil end,
-          exit = function() __exit(); error("os.exit called", 2) end,
-          setlocale = function(l)
-            if l == nil or l == "" or l == "C" then return "C" end
-          end}
-    package.loaded.io, package.loaded.os, package.loaded.package = io, os, package
+    os.getenv = function() return nil end
+    os.exit = function() __exit(); error("os.exit called", 2) end
+    os.setlocale = function(l)
+      if l == nil or l == "" or l == "C" then return "C" end
+    end
+    package.loaded.io = io
     LUA
 
   # A file of the suite: whether all.lua strips it when it dumps it, the
@@ -121,7 +103,7 @@ module OfficialSuite
 
   # Files left out, with the reason.
   EXCLUDED = {
-    "attrib" => "tests the package library",
+    "attrib" => "tests package.path and C modules",
     "files"  => "tests the io and os libraries",
     "heavy"  => "allocates gigabytes; not part of all.lua",
     "main"   => "tests the standalone interpreter",
@@ -154,11 +136,12 @@ module OfficialSuite
     root = File.expand_path(dir)
     exited = false
     lua = Lua::State.new(Lua::Library::All)
-    t0 = Time.instant
-    lua["__clock"] = -> { Time.instant.duration_since(t0).total_seconds }
+    lua.module_loader do |name|
+      path = resolve(root, "#{name}.lua")
+      File.read(path) if File.exists?(path)
+    end
     lua["__write"] = ->(s : String, err : Bool) { (err ? STDERR : STDOUT) << s; nil }
     lua["__read"] = ->(f : String) { File.read(resolve(root, f)) }
-    lua["__exists"] = ->(f : String) { File.exists?(resolve(root, f)) }
     lua["__exit"] = -> { exited = true; nil }
     lua["__stdin"] = FakeFile.new
     lua["_soft"] = kase.soft

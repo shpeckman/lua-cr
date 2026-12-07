@@ -18,7 +18,12 @@ module Lua
     # Lets `load` in Lua accept binary chunks. Binary chunks are not
     # verified: a crafted one can crash the process.
     BinaryChunks
-    Sandbox      = Base | Coroutine | Table | String | Math | Utf8
+    # `require` and the `package` table; modules come from
+    # `package.preload` and `State#module_loader=`, never from files.
+    Package
+    # The time functions of `os`: `clock`, `date`, `difftime` and `time`.
+    Os
+    Sandbox = Base | Coroutine | Table | String | Math | Utf8 | Package | Os
   end
 
   # An independent Lua interpreter with its own global variables.
@@ -36,8 +41,10 @@ module Lua
     # Standard libraries, in 'linit.c' order.
     private LIBRARIES = {
       {Library::Base, Lib::Base},
+      {Library::Package, Lib::Package},
       {Library::Coroutine, Lib::CoLib},
       {Library::Table, Lib::TabLib},
+      {Library::Os, Lib::OsLib},
       {Library::String, Lib::StrLib},
       {Library::Math, Lib::MathLib},
       {Library::Debug, Lib::DbLib},
@@ -176,6 +183,12 @@ module Lua
       ensure
         @depth -= 1
       end
+      traceback, @last_traceback = @last_traceback, nil
+      # A limit hit inside a `pcall` that ended the chunk fails the call too.
+      if message = @limit_hit
+        co.top = base
+        raise LimitError.new(Str.new(message), traceback)
+      end
       if status.ok?
         results = Array(Value).new(co.top - func) { |i| co.stack[func + i] }
         co.top = base
@@ -183,10 +196,6 @@ module Lua
       else
         error = co.stack[func]
         co.top = base
-        traceback, @last_traceback = @last_traceback, nil
-        if message = @limit_hit
-          raise LimitError.new(Str.new(message), traceback)
-        end
         ex = failure(error, status)
         ex.traceback = traceback
         raise ex
@@ -247,6 +256,15 @@ module Lua
         co.run_error(message)
       end
       check_memory(co)
+    end
+
+    # Counts *steps* units of work a library function did as instructions
+    # and checks the limits, like *steps* calls of `#check_limits` that read
+    # the clock once.
+    protected def check_work(co : Coroutine, steps : Int32) : Nil
+      @instructions_left -= steps - 1 if @instruction_limit
+      @clock = 1 if @time_limit
+      check_limits(co)
     end
 
     # The main coroutine; it cannot yield.
