@@ -116,6 +116,10 @@ module Lua
     @running : Coroutine? = nil
     # Traceback the message handler of the outermost `#call` recorded.
     protected setter last_traceback : String? = nil
+    # Short strings by content: constants of loaded chunks and the names of
+    # globals and library fields share one `Str`, so table lookups with
+    # constant keys match by identity. Cleared when full; it only speeds up.
+    @strings = Hash(Str, Str).new
 
     private enum WarnMode
       Off
@@ -136,6 +140,7 @@ module Lua
       @loaded = Table.new
       @loaded.set(LOADED_G_KEY, @globals)
       LIBRARIES.each { |flag, library| library.open(self) if libraries.includes?(flag) }
+      intern_names(@globals)
     end
 
     # Limits each `#call` and `#eval` to *limit* VM instructions; `nil`
@@ -186,7 +191,7 @@ module Lua
 
     # Sets the global variable *name* to *value*, without metamethods.
     def []=(name : String, value : Value) : Value
-      @globals[Str.new(name)] = value
+      @globals[intern(Str.new(name))] = value
     end
 
     # Compiles *source*, Lua text or a binary chunk made by `string.dump`,
@@ -377,6 +382,7 @@ module Lua
                 else
                   Closure.new(compile(source, chunkname, reader))
                 end
+      intern_constants(closure.proto)
       upvals = closure.upvals
       closure.proto.upvalues.size.times { |i| upvals[i] = UpVal.new }
       upvals[0].set(env) if closure.proto.upvalues.size > 0
@@ -392,6 +398,35 @@ module Lua
         Compiler.compile(source, chunkname, co, reader)
       ensure
         co.n_ccalls = ccalls
+      end
+    end
+
+    private STRINGS_LIMIT = 4096
+
+    # Returns the interned string equal to *s*, interning *s* if there is
+    # none; long strings are returned as they are.
+    protected def intern(s : Str) : Str
+      return s unless s.short?
+      if found = @strings[s]?
+        return found
+      end
+      @strings.clear if @strings.size >= STRINGS_LIMIT
+      @strings[s] = s
+    end
+
+    # Replaces the string constants of *proto* and its nested functions by
+    # their interned strings.
+    private def intern_constants(proto : Proto) : Nil
+      k = proto.k
+      k.each_with_index { |v, i| k[i] = intern(v) if v.is_a?(Str) }
+      proto.p.each { |child| intern_constants(child) }
+    end
+
+    # Interns the string keys of *globals* and of the library tables in it.
+    private def intern_names(globals : Table) : Nil
+      globals.each do |key, value|
+        intern(key) if key.is_a?(Str)
+        value.each { |k, _| intern(k) if k.is_a?(Str) } if value.is_a?(Table) && !value.same?(globals)
       end
     end
 

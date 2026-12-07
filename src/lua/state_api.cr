@@ -88,7 +88,7 @@ module Lua
     #
     # Raises `ConversionError` if *value* does not convert.
     def []=(name : String, value)
-      @globals[Str.new(name)] = value.to_lua(self)
+      @globals[intern(Str.new(name))] = value.to_lua(self)
       value
     end
 

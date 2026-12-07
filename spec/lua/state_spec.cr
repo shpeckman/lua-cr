@@ -40,6 +40,14 @@ describe Lua::State do
       expect_raises(Lua::RuntimeError) { lua.eval("local t = nil; return t.x") }
       lua.eval("return 1 + 1").should eq 2
     end
+
+    it "finds string keys across many loaded chunks" do
+      lua = Lua::State.new
+      lua.eval("t = {}")
+      5000.times { |i| lua.eval("t.k#{i} = #{i}") }
+      lua.eval("return t.k0 + t.k4999 + #{"t.k2500"}").should eq 7499
+      lua.eval("local s = 0 for i = 0, 4999 do s = s + t['k' .. i] end return s").should eq 12497500
+    end
   end
 
   describe "#[]" do

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.19 (2026-12-08)
+
+### Changed
+
+- Faster table access with constant string keys: a state shares one string
+  object among equal short constants of loaded chunks and the names of
+  globals and library fields (Richards 10% and Json 9% faster).
+
 ## 0.1.18 (2026-12-07)
 
 ### Added
