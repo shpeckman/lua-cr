@@ -6,6 +6,17 @@
 
 - Benchmark results of 0.1.19 in `bench/results/0.1.19.json`.
 
+### Changed
+
+- Fewer allocations: growing a table no longer allocates, and a table
+  object takes 64 bytes instead of 80 (Havlak allocates 19% less).
+
+### Fixed
+
+- `collectgarbage("count")` no longer jumps by kilobytes after a single
+  small allocation; the official `gc.lua` test failed now and then since
+  0.1.19.
+
 ## 0.1.19 (2026-12-08)
 
 ### Changed

@@ -368,10 +368,17 @@ module Lua
       old
     end
 
+    # Bytes allocated since the last collection that `#gc_count` leaves
+    # out. The process-wide counter takes small objects in batches, a
+    # free-list refill of up to some kilobytes at a time, so a single small
+    # allocation could otherwise add kilobytes to the count.
+    private GC_COUNT_SLACK = 4096_i64
+
     # Returns the kilobytes in use: the bytes reachable at the last
     # collection plus those allocated since (`LUA_GCCOUNT`).
     protected def gc_count : Float64
-      (@gc_live + (State.allocated &- @gc_base).to_i64!) / 1024
+      since = (State.allocated &- @gc_base).to_i64! - GC_COUNT_SLACK
+      (@gc_live + Math.max(since, 0_i64)) / 1024
     end
 
     # Counts an allocation site; returns whether `#gc_check` is due.

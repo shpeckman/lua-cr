@@ -32,23 +32,29 @@ module Lua
     private TAG_FLOAT = 3_u8
     private TAG_REF   = 4_u8
 
-    @nodes : Pointer(Node) = DUMMY
-    @lsizenode : UInt8 = 0_u8
-    @dummy : Bool = true
+    # Ivar order matters: the first fills the padding after the type id and
+    # the small ones come last, so that a table takes 56 bytes. The
+    # collector adds a byte to each object and rounds up to 16, so 64 bytes
+    # would take 80.
+
     # Every node at or above this index has a key ('lastfree').
     @lastfree : Int32 = 0
+    @nodes : Pointer(Node) = DUMMY
     # Array part ('compact array'): *asize* 8-byte payloads followed by
     # *asize* tag bytes, in one block the GC scans for references.
     @array : Pointer(UInt64) = Pointer(UInt64).null
+
+    # Returns the metatable of the table, or `nil`.
+    getter metatable : Table?
+
     @asize : UInt32 = 0_u32
     @lenhint : UInt32 = 0_u32
+    @lsizenode : UInt8 = 0_u8
+    @dummy : Bool = true
 
     # Cache of absent metamethods when this table is a metatable: bit *e* set
     # means the metamethod with event number *e* is known to be absent.
     protected property tm_flags : UInt8 = TM_CACHE_MASK
-
-    # Returns the metatable of the table, or `nil`.
-    getter metatable : Table?
 
     # Sets the metatable of the table (`nil` removes it), without checking a
     # `__metatable` field.
@@ -572,7 +578,9 @@ module Lua
 
     # --- Rehash -----------------------------------------------------------
 
-    private class Counters
+    # Key counts of a rehash; a struct on the stack of `#rehash`, passed
+    # by value and returned by the counting helpers.
+    private struct Counters
       property total : UInt32 = 0_u32
       property na : UInt32 = 0_u32
       property? deleted : Bool = false
@@ -585,39 +593,38 @@ module Lua
       def add(lg : Int32, n : UInt32) : Nil
         @nums[lg] += n
       end
+
+      # 'countint'
+      def count_int(key : Int64) : Nil
+        k = key.to_u64! &- 1_u64
+        return unless k < MAXASIZE
+        add(Numbers.ceil_log2((k + 1).to_u32!), 1_u32)
+        @na += 1
+      end
     end
 
     # 'rehash'
     private def rehash(extra_key : Value) : Nil
       ct = Counters.new
       ct.total = 1_u32
-      count_int(extra_key, ct) if extra_key.is_a?(Int64)
-      num_use_hash(ct)
+      ct.count_int(extra_key) if extra_key.is_a?(Int64)
+      ct = num_use_hash(ct)
       if ct.na == 0
         asize = @asize
       else
-        num_use_array(ct)
-        asize = compute_sizes(ct)
+        ct = num_use_array(ct)
+        asize, ct.na = compute_sizes(ct)
       end
       nsize = ct.total - ct.na
       nsize += nsize >> 2 if ct.deleted?
       resize(asize, nsize)
     end
 
-    # 'countint'
-    private def count_int(key : Int64, ct : Counters) : Nil
-      k = key.to_u64! &- 1_u64
-      return unless k < MAXASIZE
-      lg = Numbers.ceil_log2((k + 1).to_u32!)
-      ct.add(lg, 1_u32)
-      ct.na += 1
-    end
-
     # 'numusehash'
-    private def num_use_hash(ct : Counters) : Nil
+    private def num_use_hash(ct : Counters) : Counters
       if @dummy
         ct.deleted = true
-        return
+        return ct
       end
       total = 0_u32
       node_count.times do |i|
@@ -627,14 +634,15 @@ module Lua
         else
           total += 1
           k = n.key
-          count_int(k, ct) if k.is_a?(Int64)
+          ct.count_int(k) if k.is_a?(Int64)
         end
       end
       ct.total += total
+      ct
     end
 
     # 'numusearray'
-    private def num_use_array(ct : Counters) : Nil
+    private def num_use_array(ct : Counters) : Counters
       ause = 0_u32
       i = 1_u32
       asize = @asize
@@ -656,10 +664,12 @@ module Lua
       end
       ct.total += ause
       ct.na += ause
+      ct
     end
 
-    # 'computesizes'
-    private def compute_sizes(ct : Counters) : UInt32
+    # Returns the optimal array size and the number of keys going to the
+    # array part ('computesizes').
+    private def compute_sizes(ct : Counters) : {UInt32, UInt32}
       a = 0_u32
       na = 0_u32
       optimal = 0_u32
@@ -675,8 +685,7 @@ module Lua
         i += 1
         twotoi &*= 2
       end
-      ct.na = na
-      optimal
+      {optimal, na}
     end
 
     # --- Length and traversal ---------------------------------------------
