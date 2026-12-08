@@ -32,6 +32,14 @@ embedding benchmarks measure the Crystal API and run on lua-cr only.
 
 `ARGS` passes benchmark names, groups and options to `bin/bench`, for
 example `make bench ARGS="game -p 5"`; `bin/bench --help` lists them.
+
+`make bench`, `bench-compare` and `bench-release` run every benchmark on
+`BUILDS` builds of lua-cr (default 3) and keep the fastest. The extra
+builds compile copies of the sources in `.bench/builds/N/`: the paths
+compiled into the program move its code, and placement alone changes tight
+loops such as Mandelbrot or fannkuch_redux by up to 15 % between builds of
+the same commit. `BUILDS=1` measures `bin/bench` only. Result files record
+the number as `builds`; those of 0.1.20 and earlier come from one build.
 `bench-compare` marks a benchmark slower or faster when the change exceeds
 three times the summed spread of both runs, at least 3 %, and exits with
 status 1 when one got slower.

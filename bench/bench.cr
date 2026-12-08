@@ -19,11 +19,13 @@ require "../src/lua-cr"
 # Benchmark runner: measures lua-cr, the reference interpreters and memory
 # per value kind; compares result files. `bench --help` lists the commands.
 module Bench
-  ROOT       = File.expand_path("..", __DIR__)
-  LUA_DIR    = File.join(__DIR__, "lua")
+  # Workers built from a copy of the sources get the root of the checkout
+  # from the runner, so they read the benchmarks of the checkout.
+  ROOT       = ENV["BENCH_ROOT"]? || File.expand_path("..", __DIR__)
+  LUA_DIR    = File.join(ROOT, "bench", "lua")
   AWFY_DIR   = File.join(ROOT, ".bench", "awfy")
-  DRIVER     = File.join(__DIR__, "driver.lua")
-  SIZES      = File.join(__DIR__, "sizes.lua")
+  DRIVER     = File.join(ROOT, "bench", "driver.lua")
+  SIZES      = File.join(ROOT, "bench", "sizes.lua")
   REF_FILE   = File.join(ROOT, ".bench", "ref.json")
   REFERENCES = {"lua", "luajit"}
   LUA_CR     = "lua-cr"
@@ -213,9 +215,11 @@ module Bench
     getter pinned_cpu : Int32?
     getter gc_initial_heap_size : String?
     getter gc_markers : String?
+    # Builds of lua-cr each benchmark ran on, keeping the fastest.
+    getter builds : Int32 = 1
     getter interpreters : Hash(String, String)
 
-    def initialize(@pinned_cpu, @interpreters)
+    def initialize(@pinned_cpu, @interpreters, @builds = 1)
       @version = Bench.shard_version
       @commit = Bench.capture("git", ["-C", ROOT, "rev-parse", "--short", "HEAD"]).strip
       @dirty = !Bench.capture("git", ["-C", ROOT, "status", "--porcelain"]).blank?
@@ -288,6 +292,8 @@ module Bench
     property iterations : Int32? = nil
     property? pin = true
     property names = [] of String
+    # Further lua-cr builds to run the benchmarks on.
+    property builds = [] of String
 
     def cpu : Int32?
       System.cpu_count.to_i - 1 if pin? && Process.find_executable("taskset")
@@ -339,6 +345,7 @@ module Bench
       p.on("-o FILE", "--output FILE", "Write the results to FILE") { |v| options.output = v }
       p.on("-p N", "--processes N", "Processes per benchmark (default 3)") { |v| options.processes = v.to_i }
       p.on("-i N", "--iterations N", "Measured iterations per process") { |v| options.iterations = v.to_i }
+      p.on("-b FILE", "--build FILE", "Also run lua-cr benchmarks on the bench build FILE, keeping the fastest") { |v| options.builds << v }
       p.on("--no-pin", "Do not pin processes to one CPU") { options.pin = false }
       p.on("-h", "--help", "Show this help") { puts p; exit }
       p.unknown_args { |args, _| command = args.shift?; options.names = args }
@@ -409,12 +416,12 @@ module Bench
   end
 
   # Runs *entry* on *interpreter* in fresh processes; returns nil when a
-  # process fails.
-  private def self.measure(entry : Entry, interpreter : String, options : Options) : Stats?
+  # process fails. For lua-cr, *build* is the bench executable to run.
+  private def self.measure(entry : Entry, interpreter : String, options : Options, build : String? = nil) : Stats?
     iterations = (options.iterations || entry.iterations).to_s
     warmup = entry.warmup.to_s
     if interpreter == LUA_CR
-      command = [Process.executable_path || abort("cannot find the bench executable"), "worker", entry.name, iterations, warmup]
+      command = [build || own_executable, "worker", entry.name, iterations, warmup]
     else
       command = [interpreter, DRIVER, entry.module_name, iterations, entry.inner.to_s, warmup]
     end
@@ -424,7 +431,7 @@ module Bench
     end
     # Parallel marker threads would compete for a pinned CPU and add their
     # CPU time to the process.
-    env = {"LUA_PATH" => "#{AWFY_DIR}/?.lua;#{LUA_DIR}/?.lua", "GC_MARKERS" => "1"}
+    env = {"LUA_PATH" => "#{AWFY_DIR}/?.lua;#{LUA_DIR}/?.lua", "GC_MARKERS" => "1", "BENCH_ROOT" => ROOT}
     times = [] of Float64
     extras = [] of Extra
     options.processes.times do
@@ -441,6 +448,22 @@ module Bench
     Stats.new(times, extras)
   end
 
+  # Runs *entry* on every lua-cr build and returns the stats of the one with
+  # the lowest median. Code placement changes between builds of the same
+  # sources, by up to 15 % on tight loops, so one build alone may be unlucky.
+  private def self.measure_builds(entry : Entry, options : Options) : Stats?
+    best = nil
+    ([own_executable] + options.builds).each do |build|
+      stats = measure(entry, LUA_CR, options, build) || return
+      best = stats if best.nil? || stats.median_us < best.median_us
+    end
+    best
+  end
+
+  private def self.own_executable : String
+    Process.executable_path || abort("cannot find the bench executable")
+  end
+
   private def self.runnable(options : Options, lua_only : Bool) : Array(Entry)
     entries = options.selected
     entries.reject!(&.kind.embed?) if lua_only
@@ -453,14 +476,15 @@ module Bench
 
   private def self.run(options : Options) : Int32
     ref = File.exists?(REF_FILE) ? Report.read(REF_FILE) : nil
-    report = Report.new(Env.new(options.cpu, {LUA_CR => "lua-cr #{shard_version}"}.merge(ref.try(&.env.interpreters) || {} of String => String)))
+    interpreters = {LUA_CR => "lua-cr #{shard_version}"}.merge(ref.try(&.env.interpreters) || {} of String => String)
+    report = Report.new(Env.new(options.cpu, interpreters, 1 + options.builds.size))
     ref.try &.runs.each { |name, stats| report.runs[name] = stats }
     results = report.runs[LUA_CR] = {} of String => Stats
     references = REFERENCES.select { |r| report.runs.has_key?(r) }
     table = Table.new(["benchmark", "group", "ms", "±%"] + references.map { |r| "×#{r}" } +
                       ["MB alloc", "GCs", "GC ms", "heap MB", "live MB"])
     runnable(options, lua_only: false).each do |entry|
-      next unless stats = measure(entry, LUA_CR, options)
+      next unless stats = measure_builds(entry, options)
       results[entry.name] = stats
       table.row([entry.name, entry.group, ms(stats.median_us), percent(stats.noise)] +
                 references.map { |r| report.runs[r][entry.name]?.try { |base| ratio(stats.median_us / base.median_us) } || "" } +

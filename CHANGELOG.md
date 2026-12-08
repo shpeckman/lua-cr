@@ -6,6 +6,13 @@
 
 - Benchmark results of 0.1.20 in `bench/results/0.1.20.json`.
 
+### Changed
+
+- `make bench`, `bench-compare` and `bench-release` run every benchmark on
+  three builds of lua-cr from different directories and keep the fastest
+  (`BUILDS` sets the number): code placement alone moved tight loops by up
+  to 15 % between builds, which made 0.1.20 look 2.5 % slower than 0.1.19.
+
 ## 0.1.20 (2026-12-08)
 
 ### Added

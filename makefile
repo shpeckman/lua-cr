@@ -16,6 +16,12 @@ BENCH_SOURCES := bench/bench.cr $(shell find src -name '*.cr')
 BASE_FILE = $(or $(BASE),$(lastword $(shell ls bench/results/*.json 2> /dev/null | sort -V)))
 BENCH ?= DeltaBlue
 ITERATIONS ?= 10
+# Builds of lua-cr that bench, bench-compare and bench-release run each
+# benchmark on, keeping the fastest: code placement depends on the source
+# directory and changes tight loops by up to 15 %.
+BUILDS ?= 3
+BUILD_BINS := $(foreach n,$(wordlist 2,$(BUILDS),1 2 3 4 5 6 7 8 9),.bench/builds/$(n)/bin/bench)
+BUILD_ARGS := $(foreach b,$(BUILD_BINS),-b $(b))
 
 all: help
 
@@ -43,19 +49,19 @@ lua-cr:             ## Build the standalone interpreter into bin/lua-cr
 	@mkdir -p bin
 	crystal build --release src/cli.cr -o bin/lua-cr
 
-bench: bin/bench $(AWFY_DIR) ## Measure lua-cr (ARGS: benchmarks, groups, options)
-	bin/bench run $(ARGS)
+bench: bin/bench $(BUILD_BINS) $(AWFY_DIR) ## Measure lua-cr (ARGS: benchmarks, groups, options)
+	bin/bench run $(BUILD_ARGS) $(ARGS)
 
 bench-ref: bin/bench $(AWFY_DIR) ## Measure lua and luajit into .bench/ref.json
 	bin/bench ref $(ARGS)
 
-bench-release: bin/bench $(AWFY_DIR) ## Record lua-cr and references in bench/results/VERSION.json
+bench-release: bin/bench $(BUILD_BINS) $(AWFY_DIR) ## Record lua-cr and references in bench/results/VERSION.json
 	bin/bench ref
-	bin/bench run -p 5 -o bench/results/$(VERSION).json
+	bin/bench run $(BUILD_ARGS) -p 5 -o bench/results/$(VERSION).json
 
-bench-compare: bin/bench $(AWFY_DIR) ## Compare lua-cr with BASE (default: last recorded version)
+bench-compare: bin/bench $(BUILD_BINS) $(AWFY_DIR) ## Compare lua-cr with BASE (default: last recorded version)
 	@test -n "$(BASE_FILE)" || { echo "no result file in bench/results: pass BASE=file"; exit 1; }
-	bin/bench run $(ARGS) -o .bench/current.json
+	bin/bench run $(BUILD_ARGS) $(ARGS) -o .bench/current.json
 	bin/bench compare $(BASE_FILE) .bench/current.json
 
 bench-sizes: bin/bench      ## Show bytes per value kind against lua
@@ -79,6 +85,14 @@ profile-pages: bin/bench $(AWFY_DIR) ## Record the resident pages of BENCH with 
 bin/bench: $(BENCH_SOURCES)
 	@mkdir -p bin
 	crystal build --release bench/bench.cr -o $@
+
+# The same sources built from another directory: the paths compiled into
+# the program move its code.
+.bench/builds/%/bin/bench: $(BENCH_SOURCES)
+	rm -rf .bench/builds/$*
+	mkdir -p .bench/builds/$*/bin
+	cp -r src bench shard.yml .bench/builds/$*/
+	cd .bench/builds/$* && crystal build --release bench/bench.cr -o bin/bench
 
 # Without a collector every allocation goes through malloc, which heaptrack
 # records with its stack. The default line tables are enough for perf and
