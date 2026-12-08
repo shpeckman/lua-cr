@@ -70,7 +70,7 @@ run and profile them.
 - [Embedding](guides/embedding.rst): converting values both ways, custom
   types and Crystal functions.
 - [Exposing classes](guides/exposing.rst): Crystal objects as userdata with
-  methods and fields.
+  methods, fields and constructors.
 - [Standard library](guides/standard_library.rst): available libraries,
   binary chunks and differences from reference Lua.
 

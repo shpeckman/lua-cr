@@ -119,7 +119,9 @@ module Lua
     # Short strings by content: constants of loaded chunks and the names of
     # globals and library fields share one `Str`, so table lookups with
     # constant keys match by identity. Cleared when full; it only speeds up.
-    @strings = Hash(Str, Str).new
+    # Starts with the metamethod names, so metatables built from source use
+    # the strings metamethod lookups use.
+    @strings : Hash(Str, Str) = State.metamethod_names
 
     # :nodoc:
     # Second execution tier that runs Lua calls, or `nil` to only interpret
@@ -415,8 +417,15 @@ module Lua
       if found = @strings[s]?
         return found
       end
-      @strings.clear if @strings.size >= STRINGS_LIMIT
+      @strings = State.metamethod_names if @strings.size >= STRINGS_LIMIT
       @strings[s] = s
+    end
+
+    # Returns a string table holding the metamethod names.
+    protected def self.metamethod_names : Hash(Str, Str)
+      strings = Hash(Str, Str).new
+      TM.each { |event| strings[event.name] = event.name }
+      strings
     end
 
     # Replaces the string constants of *proto* and its nested functions by

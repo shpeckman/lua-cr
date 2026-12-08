@@ -571,9 +571,23 @@ module Lua
     private def new_key(key : Value, value : Value) : Nil
       return if value.nil?
       unless insert_key(key, value)
-        rehash(key)
+        if append?(key)
+          # Filling a list: doubling the array part spares the key count of
+          # a rehash.
+          resize(@asize == 0 ? 4_u32 : @asize * 2, @dummy ? 0_u32 : node_count.to_u32)
+        else
+          rehash(key)
+        end
         set_checked(key, value)
       end
+    end
+
+    # Whether *key* extends a full array part by one.
+    @[AlwaysInline]
+    private def append?(key : Value) : Bool
+      asize = @asize
+      key.is_a?(Int64) && key == asize.to_i64 + 1 && asize < MAXASIZE // 2 &&
+        (asize == 0 || !arr_empty?(asize - 1))
     end
 
     # --- Rehash -----------------------------------------------------------

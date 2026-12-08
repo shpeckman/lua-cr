@@ -226,6 +226,19 @@ describe Lua::Expose do
     box.items.should eq ["a", "b"]
   end
 
+  it "constructs objects through the class's new" do
+    lua = Lua::State.new
+    lua["Point"] = ExposeSpec::Point
+    lua["Point3"] = ExposeSpec::Point3
+    lua["Box"] = ExposeSpec::Box(String)
+    lua.eval("return Point.new().x, Point.new(5).x, Point.new(1, 2):coords()", as: Tuple(Int32, Int32, Int32, Int32))
+      .should eq({0, 5, 1, 2})
+    lua.eval("return getmetatable(Point3.new(1)).__name, #Box.new():push('a').items", as: Tuple(String, Int32))
+      .should eq({"ExposeSpec::Point3", 1})
+    lua.eval("return Point.new(7)", as: ExposeSpec::Point).x.should eq 7
+    pcall_message(lua, "Point.new('a')").should contain "bad argument #1 to 'new' (number expected, got string)"
+  end
+
   it "rejects other values when converting back" do
     lua = Lua::State.new
     expect_raises(Lua::ConversionError, "ExposeSpec::Point expected, got number") do

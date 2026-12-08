@@ -109,7 +109,10 @@ Guide: `guides/errors.rst`.
   `obj:method(args)`, getters as fields, `x=` makes them writable.
   `@[Lua::Member(name: "x")]`, `(ignore: true)`, `(property: true)`.
   Splat/double splat/free-var methods and unrestricted params are compile
-  errors: ignore them.
+  errors: ignore them. The class converts to a constructor table:
+  `lua["Point"] = Point` then `Point.new(1, 2)` in Lua (nearest class's
+  `initialize` overloads; `@ivar` params take the ivar's type; abstract
+  classes do not compile).
 
 Guides: `guides/embedding.rst` (conversion rules), `guides/exposing.rst`.
 
@@ -118,6 +121,9 @@ Guides: `guides/embedding.rst` (conversion rules), `guides/exposing.rst`.
   returns to it, loop starts and back edges while no hook or limit is
   active; `Coroutine#execute_step` runs one instruction as the
   interpreter does, `Proto#engine_skip` throttles the hand-offs.
+  Wrap an engine's own allocations (compiling) in
+  `State#gc_uncounted { }` so `collectgarbage("count")` and the
+  collector's pacing see only Lua's memory.
 - Reusable CLI (`:nodoc:`): `require "lua-cr/lua/cli"`, set
   `Lua::CLI.banner` and `Lua::CLI.prepare`, then
   `exit Lua::CLI.run(ARGV)`.

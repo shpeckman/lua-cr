@@ -71,6 +71,23 @@ Annotations
 On ``property`` and ``getter`` the annotation goes on the macro line. The
 methods every ``Reference`` has are exposed only when annotated.
 
+Constructors
+------------
+
+The class itself converts to a table whose ``new`` function makes objects:
+
+.. code-block:: crystal
+
+   lua["Counter"] = Counter
+   lua.eval("return Counter.new():add(5).count") # => 5
+
+``new`` calls the ``initialize`` methods of the nearest class declaring any
+(``Object.new`` without arguments when none does), selected by argument
+count and types as overloads are. A parameter that assigns an instance
+variable (``def initialize(@count = 0)``) takes the variable's type when it
+has no restriction. Private constructors and ``ignore: true`` ones are left
+out; abstract classes are a compile error when converted.
+
 Metatables and identity
 -----------------------
 

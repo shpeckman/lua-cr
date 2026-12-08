@@ -21,6 +21,18 @@ module Lua
   # lua.eval("counter:add(2); counter.count = counter.count * 10; return counter.count") # => 20
   # ```
   #
+  # The class itself converts to a table whose `new` function calls its
+  # constructors, the non-private `initialize` methods of the nearest class
+  # declaring any, selected as overloads are:
+  #
+  # ```
+  # lua["Counter"] = Counter
+  # lua.eval("return Counter.new():add(5)") # => 5
+  # ```
+  #
+  # A constructor parameter that assigns an instance variable (`@count`)
+  # without a restriction takes the variable's type.
+  #
   # The public instance methods declared in the class are exposed, under
   # their name without a trailing `?`. Methods without parameters whose body
   # just reads an instance variable, the ones `getter` and `property`
@@ -77,6 +89,7 @@ module Lua
     private NEWINDEX_KEY = Str.new("__newindex")
     private TOSTRING_KEY = Str.new("__tostring")
     private EQ_KEY       = Str.new("__eq")
+    private NEW_KEY      = Str.new("new")
 
     @@members = {} of Int32 => Members
 
@@ -95,6 +108,12 @@ module Lua
     # Returns the object of type *T* wrapped by the userdata *value*.
     def self.object(value : Value, type : T.class) : T forall T
       value.as?(Userdata).try(&.object?(T)) || raise mismatch(T.name, value)
+    end
+
+    # Returns the table an exposed class converts to: *constructor* as its
+    # `new` field.
+    def self.class_table(constructor : Function) : Table
+      Table.new(0, 1).tap { |table| table[NEW_KEY] = constructor }
     end
 
     # Returns a new metatable for the userdata of a class with *members*.
@@ -189,6 +208,50 @@ macro finished
         # :nodoc:
         def self.from_lua(value : ::Lua::Value, state : ::Lua::State) : self
           ::Lua::Bridge.object(value, self)
+        end
+
+        # :nodoc:
+        def self.to_lua(state : ::Lua::State) : ::Lua::Value
+          {% verbatim do %}
+            {% begin %}
+              {% type = @type.instance %}
+              {% if type.abstract? %}
+                {% type.raise "Lua::Expose: #{type} is abstract; it has no constructor for Lua" %}
+              {% end %}
+              # The constructors are those of the nearest class declaring any.
+              {% owner = ([type] + type.ancestors).find { |t| t.methods.any? { |m| m.name == "initialize" } } %}
+              {% inits = owner ? owner.methods.select { |m| m.name == "initialize" } : [] of Nil %}
+              {% inits = inits.reject { |m| m.visibility == :private || m.accepts_block? || (m.annotation(::Lua::Member) && m.annotation(::Lua::Member)[:ignore]) } %}
+              ::Lua::Bridge.class_table(::Lua::Bridge.method({
+                {% if inits.empty? %}
+                  ->{ {{ type }}.new },
+                {% end %}
+                {% for m in inits %}
+                  {% if m.splat_index || !m.double_splat.is_a?(Nop) || !m.free_vars.empty? %}
+                    {% m.raise "Lua::Expose: #{type}#initialize has splat parameters or free variables; ignore it with @[Lua::Member(ignore: true)]" %}
+                  {% end %}
+                  {% types = m.args.map do |a|
+                       var = type.instance_vars.find { |v| v.name.stringify == a.name.stringify }
+                       if a.restriction.is_a?(Self)
+                         type
+                       elsif !a.restriction.is_a?(Nop)
+                         a.restriction
+                       elsif var
+                         var.type
+                       else
+                         a.raise "Lua::Expose: parameter '#{a.name}' of #{type}#initialize needs a type restriction; or ignore it with @[Lua::Member(ignore: true)]"
+                       end
+                     end %}
+                  {% required = m.args.reject { |a| !a.default_value.is_a?(Nop) }.size %}
+                  {% for c in (required..m.args.size) %}
+                    ->({% for a, i in m.args[0...c] %} arg{{ i }} : ({{ types[i] }}), {% end %}) {
+                      {{ type }}.new({% for i in 0...c %} arg{{ i }}, {% end %})
+                    },
+                  {% end %}
+                {% end %}
+              }, {{ inits.size > 1 }}))
+            {% end %}
+          {% end %}
         end
 
         # :nodoc:

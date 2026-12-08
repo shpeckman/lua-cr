@@ -381,6 +381,20 @@ module Lua
       (@gc_live + Math.max(since, 0_i64)) / 1024
     end
 
+    # Runs the block, leaving what it allocates out of `#gc_count` and of
+    # the debt toward the next collection: memory the host takes for
+    # itself, such as an engine's compiler.
+    protected def gc_uncounted(&)
+      before = State.allocated
+      begin
+        yield
+      ensure
+        taken = State.allocated &- before
+        @gc_base &+= taken
+        @gc_threshold &+= taken
+      end
+    end
+
     # Counts an allocation site; returns whether `#gc_check` is due.
     @[AlwaysInline]
     protected def gc_tick? : Bool
