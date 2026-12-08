@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.22 (2026-12-08)
+
+### Added
+
+- Benchmark results of 0.1.21 in `bench/results/0.1.21.json`, the first
+  from three builds.
+
 ## 0.1.21 (2026-12-08)
 
 ### Added
