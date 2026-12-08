@@ -67,6 +67,11 @@ module Lua
     @chunk_id : String? = nil
     property linedefined : Int32 = 0
     property lastlinedefined : Int32 = 0
+    # :nodoc:
+    # How many more calls, returns and backward jumps the interpreter
+    # runs without asking the execution engine (`Engine`); negative: never
+    # asks, not even when a numeric `for` loop starts.
+    property engine_skip : Int32 = 0
 
     # Returns the source formatted for messages ('luaO_chunkid'), or "?".
     def chunk_id : String

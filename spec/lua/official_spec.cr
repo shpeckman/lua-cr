@@ -8,8 +8,10 @@ require "../spec_helper"
 module OfficialSuite
   DIR = ENV["LUA_TESTS"]?
 
-  # Turns a runaway loop into a failure instead of a hang.
-  INSTRUCTION_LIMIT = 3_000_000_000_i64
+  # Turns a runaway loop into a failure instead of a hang. LUA_TESTS_LIMIT
+  # overrides it; 0 runs without a limit, which an execution engine needs
+  # (`Lua::Engine`).
+  INSTRUCTION_LIMIT = ENV["LUA_TESTS_LIMIT"]?.try(&.to_i64) || 3_000_000_000_i64
 
   # Globals the suite expects from its driver.
   PRELUDE = <<-LUA
@@ -117,7 +119,7 @@ module OfficialSuite
     end
     lua["_soft"] = kase.soft
     lua.eval(PRELUDE, "=prelude")
-    lua.instruction_limit = INSTRUCTION_LIMIT
+    lua.instruction_limit = INSTRUCTION_LIMIT if INSTRUCTION_LIMIT > 0
     file = "#{kase.name}.lua"
     fn = lua.load(patch(File.read(resolve(root, file)), kase.skip), "@#{file}")
     if dump

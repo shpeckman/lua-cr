@@ -113,6 +113,15 @@ Guide: `guides/errors.rst`.
 
 Guides: `guides/embedding.rst` (conversion rules), `guides/exposing.rst`.
 
+- Execution tier (`:nodoc:`, for shards such as lua-cr-jit): a
+  `Lua::Engine` set as `State#engine` gets each Lua call at its start,
+  returns to it, loop starts and back edges while no hook or limit is
+  active; `Coroutine#execute_step` runs one instruction as the
+  interpreter does, `Proto#engine_skip` throttles the hand-offs.
+- Reusable CLI (`:nodoc:`): `require "lua-cr/lua/cli"`, set
+  `Lua::CLI.banner` and `Lua::CLI.prepare`, then
+  `exit Lua::CLI.run(ARGV)`.
+
 ## Gotchas
 
 - `io.popen`, `os.execute` only with `Lua::Library::Process`. `io.read`

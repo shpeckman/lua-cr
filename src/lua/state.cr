@@ -121,6 +121,11 @@ module Lua
     # constant keys match by identity. Cleared when full; it only speeds up.
     @strings = Hash(Str, Str).new
 
+    # :nodoc:
+    # Second execution tier that runs Lua calls, or `nil` to only interpret
+    # them (see `Engine`).
+    property engine : Engine? = nil
+
     private enum WarnMode
       Off
       On

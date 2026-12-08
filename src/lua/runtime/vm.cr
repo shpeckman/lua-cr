@@ -112,6 +112,505 @@ module Lua
       vm_cond_jump(cond)
     end
 
+    # Leaves the running Lua function for the call in `@ci`: the frame
+    # loop of `#execute` reloads it, `#execute_step` reports it.
+    private macro vm_switch(step)
+      {% if step %}
+        return Engine::SWITCH
+      {% else %}
+        break
+      {% end %}
+    end
+
+    # A loop goes around to *pc*: gives an execution engine the chance to
+    # take over every `Proto#engine_skip` + 1 times.
+    private macro vm_loop_back(step)
+      {% unless step %}
+        if @hookmask == 0 && @state.engine && (back_skip = proto.engine_skip) >= 0
+          if back_skip > 0
+            proto.engine_skip = back_skip - 1
+          else
+            ci.savedpc = pc
+            break
+          end
+        end
+      {% end %}
+    end
+
+    # Ends the execution; *yielded* tells whether the coroutine yielded.
+    private macro vm_exit(yielded, step)
+      {% if step %}
+        return ({{ yielded }}) ? Engine::YIELD : Engine::RETURN
+      {% else %}
+        return {{ yielded }}
+      {% end %}
+    end
+
+    # Executes instruction *i* of the function of *ci*, with *pc* already
+    # past it. *step* selects the control flow of `#execute_step`.
+    private macro vm_dispatch(step)
+
+      case Instr.op(i)
+      when .move?
+        @stack[ra] = @stack[base + Instr.b(i)]
+      when .loadi?
+        @stack[ra] = Instr.sbx(i).to_i64
+      when .loadf?
+        @stack[ra] = Instr.sbx(i).to_f64
+      when .loadk?
+        @stack[ra] = k[Instr.bx(i)]
+      when .loadkx?
+        @stack[ra] = k[Instr.ax(code[pc])]
+        pc += 1
+      when .loadfalse?
+        @stack[ra] = false
+      when .lfalseskip?
+        @stack[ra] = false
+        pc += 1
+      when .loadtrue?
+        @stack[ra] = true
+      when .loadnil?
+        b = Instr.b(i)
+        while b >= 0
+          @stack[ra + b] = nil
+          b -= 1
+        end
+      when .getupval?
+        @stack[ra] = upvals[Instr.b(i)].get
+      when .setupval?
+        upvals[Instr.b(i)].set(@stack[ra])
+      when .gettabup?
+        b = Instr.b(i)
+        t = upvals[b].get
+        key = k[Instr.c(i)].as(Str)
+        v = t.is_a?(Table) ? t.get_str(key) : nil
+        if v.nil?
+          vm_save
+          v = finish_get(t, key, -2 - b)
+        end
+        @stack[ra] = v
+      when .gettable?
+        rb = base + Instr.b(i)
+        t = @stack[rb]
+        key = @stack[base + Instr.c(i)]
+        v = if t.is_a?(Table)
+              key.is_a?(Int64) ? t.get_int(key) : t.get(key)
+            end
+        if v.nil?
+          vm_save
+          v = finish_get(t, key, rb)
+        end
+        @stack[ra] = v
+      when .geti?
+        rb = base + Instr.b(i)
+        t = @stack[rb]
+        key = Instr.c(i).to_i64
+        v = t.is_a?(Table) ? t.get_int(key) : nil
+        if v.nil?
+          vm_save
+          v = finish_get(t, key, rb)
+        end
+        @stack[ra] = v
+      when .getfield?
+        rb = base + Instr.b(i)
+        t = @stack[rb]
+        key = k[Instr.c(i)].as(Str)
+        v = t.is_a?(Table) ? t.get_str(key) : nil
+        if v.nil?
+          vm_save
+          v = finish_get(t, key, rb)
+        end
+        @stack[ra] = v
+      when .settabup?
+        a = Instr.a(i)
+        t = upvals[a].get
+        key = k[Instr.b(i)]
+        c = Instr.c(i)
+        val = Instr.k?(i) ? k[c] : @stack[base + c]
+        unless t.is_a?(Table) && t.replace?(key, val)
+          vm_save
+          finish_set(t, key, val, -2 - a)
+        end
+      when .settable?
+        t = @stack[ra]
+        key = @stack[base + Instr.b(i)]
+        c = Instr.c(i)
+        val = Instr.k?(i) ? k[c] : @stack[base + c]
+        unless t.is_a?(Table) && (key.is_a?(Int64) ? t.replace_int?(key, val) : t.replace?(key, val))
+          vm_save
+          finish_set(t, key, val, ra)
+        end
+      when .seti?
+        t = @stack[ra]
+        key = Instr.b(i).to_i64
+        c = Instr.c(i)
+        val = Instr.k?(i) ? k[c] : @stack[base + c]
+        unless t.is_a?(Table) && t.replace_int?(key, val)
+          vm_save
+          finish_set(t, key, val, ra)
+        end
+      when .setfield?
+        t = @stack[ra]
+        key = k[Instr.b(i)]
+        c = Instr.c(i)
+        val = Instr.k?(i) ? k[c] : @stack[base + c]
+        unless t.is_a?(Table) && t.replace?(key, val)
+          vm_save
+          finish_set(t, key, val, ra)
+        end
+      when .newtable?
+        b = Instr.vb(i)
+        b = 1 << (b - 1) if b > 0
+        c = Instr.vc(i)
+        c += Instr.ax(code[pc]) * (Instr::MAXARG_VC + 1) if Instr.k?(i)
+        pc += 1
+        vm_save
+        @stack[ra] = Table.new(c, b)
+        vm_check_gc(ra + 1)
+      when .self?
+        rb = base + Instr.b(i)
+        t = @stack[rb]
+        key = k[Instr.c(i)].as(Str)
+        @stack[ra + 1] = t
+        v = t.is_a?(Table) ? t.get_str(key) : nil
+        if v.nil?
+          vm_save
+          v = finish_get(t, key, rb)
+        end
+        @stack[ra] = v
+      when .addi?
+        vm_arithi(x &+ y, fx + fy)
+      when .addk?
+        vm_arith(k[Instr.c(i)], x &+ y, fx + fy)
+      when .subk?
+        vm_arith(k[Instr.c(i)], x &- y, fx - fy)
+      when .mulk?
+        vm_arith(k[Instr.c(i)], x &* y, fx * fy)
+      when .modk?
+        vm_save
+        vm_arith(k[Instr.c(i)], y == 0 ? mod_by_zero : Numbers.mod(x, y), Numbers.fmod(fx, fy))
+      when .powk?
+        vm_arithf(k[Instr.c(i)], Numbers.pow(fx, fy))
+      when .divk?
+        vm_arithf(k[Instr.c(i)], fx / fy)
+      when .idivk?
+        vm_save
+        vm_arith(k[Instr.c(i)], y == 0 ? div_by_zero : Numbers.idiv(x, y), Numbers.fidiv(fx, fy))
+      when .bandk?
+        vm_bitwise(k[Instr.c(i)], x & y)
+      when .bork?
+        vm_bitwise(k[Instr.c(i)], x | y)
+      when .bxork?
+        vm_bitwise(k[Instr.c(i)], x ^ y)
+      when .shli?
+        if x = Numbers.to_integer_ns?(@stack[base + Instr.b(i)])
+          pc += 1
+          @stack[ra] = Numbers.shift_left(Instr.sc(i).to_i64, x)
+        end
+      when .shri?
+        if x = Numbers.to_integer_ns?(@stack[base + Instr.b(i)])
+          pc += 1
+          @stack[ra] = Numbers.shift_left(x, -Instr.sc(i).to_i64)
+        end
+      when .add?
+        vm_arith(@stack[base + Instr.c(i)], x &+ y, fx + fy)
+      when .sub?
+        vm_arith(@stack[base + Instr.c(i)], x &- y, fx - fy)
+      when .mul?
+        vm_arith(@stack[base + Instr.c(i)], x &* y, fx * fy)
+      when .mod?
+        vm_save
+        vm_arith(@stack[base + Instr.c(i)], y == 0 ? mod_by_zero : Numbers.mod(x, y), Numbers.fmod(fx, fy))
+      when .pow?
+        vm_arithf(@stack[base + Instr.c(i)], Numbers.pow(fx, fy))
+      when .div?
+        vm_arithf(@stack[base + Instr.c(i)], fx / fy)
+      when .idiv?
+        vm_save
+        vm_arith(@stack[base + Instr.c(i)], y == 0 ? div_by_zero : Numbers.idiv(x, y), Numbers.fidiv(fx, fy))
+      when .band?
+        vm_bitwise(@stack[base + Instr.c(i)], x & y)
+      when .bor?
+        vm_bitwise(@stack[base + Instr.c(i)], x | y)
+      when .bxor?
+        vm_bitwise(@stack[base + Instr.c(i)], x ^ y)
+      when .shl?
+        vm_bitwise(@stack[base + Instr.c(i)], Numbers.shift_left(x, y))
+      when .shr?
+        vm_bitwise(@stack[base + Instr.c(i)], Numbers.shift_right(x, y))
+      when .mmbin?
+        rb = base + Instr.b(i)
+        result = base + Instr.a(code[pc - 2])
+        vm_save
+        v = try_bin_tm(@stack[ra], @stack[rb], ra, rb, TM.new(Instr.c(i).to_u8))
+        @stack[result] = v
+      when .mmbini?
+        result = base + Instr.a(code[pc - 2])
+        vm_save
+        v = try_bin_assoc_tm(@stack[ra], Instr.sb(i).to_i64, ra, Instr.k?(i), TM.new(Instr.c(i).to_u8))
+        @stack[result] = v
+      when .mmbink?
+        result = base + Instr.a(code[pc - 2])
+        vm_save
+        v = try_bin_assoc_tm(@stack[ra], k[Instr.b(i)], ra, Instr.k?(i), TM.new(Instr.c(i).to_u8))
+        @stack[result] = v
+      when .unm?
+        rb = base + Instr.b(i)
+        vb = @stack[rb]
+        case vb
+        when Int64   then @stack[ra] = 0_i64 &- vb
+        when Float64 then @stack[ra] = -vb
+        else
+          vm_save
+          v = try_bin_tm(vb, vb, rb, rb, TM::UNM)
+          @stack[ra] = v
+        end
+      when .bnot?
+        rb = base + Instr.b(i)
+        vb = @stack[rb]
+        if x = Numbers.to_integer_ns?(vb)
+          @stack[ra] = ~x
+        else
+          vm_save
+          v = try_bin_tm(vb, vb, rb, rb, TM::BNOT)
+          @stack[ra] = v
+        end
+      when .not?
+        @stack[ra] = Values.falsy?(@stack[base + Instr.b(i)])
+      when .len?
+        vm_save
+        obj_len(ra, base + Instr.b(i))
+      when .concat?
+        n = Instr.b(i)
+        @top = ra + n
+        ci.savedpc = pc
+        concat(n)
+        vm_check_gc
+      when .close?
+        vm_save
+        close(ra, Status::OK, true)
+      when .tbc?
+        vm_save
+        new_tbc(ra)
+      when .jmp?
+        pc += sj = Instr.sj(i)
+        vm_loop_back({{ step }}) if sj < 0
+      when .eq?
+        vm_save
+        vm_cond_jump(equal_obj?(@stack[ra], @stack[base + Instr.b(i)]))
+      when .lt?
+        vm_order("<", "less_than?")
+      when .le?
+        vm_order("<=", "less_equal?")
+      when .eqk?
+        vm_cond_jump(Values.raw_equal?(@stack[ra], k[Instr.b(i)]))
+      when .eqi?
+        va = @stack[ra]
+        im = Instr.sb(i)
+        cond = case va
+               when Int64   then va == im
+               when Float64 then va == im.to_f64
+               else              false
+               end
+        vm_cond_jump(cond)
+      when .lti?
+        vm_order_i("<", false, "LT")
+      when .lei?
+        vm_order_i("<=", false, "LE")
+      when .gti?
+        vm_order_i(">", true, "LT")
+      when .gei?
+        vm_order_i(">=", true, "LE")
+      when .test?
+        vm_cond_jump(Values.truthy?(@stack[ra]))
+      when .testset?
+        vb = @stack[base + Instr.b(i)]
+        if Values.falsy?(vb) == Instr.k?(i)
+          pc += 1
+        else
+          @stack[ra] = vb
+          pc += Instr.sj(code[pc]) + 1
+        end
+      when .call?
+        b = Instr.b(i)
+        @top = ra + b if b != 0
+        ci.savedpc = pc
+        if newci = precall(ra, Instr.c(i) - 1)
+          ci = newci
+          vm_switch({{ step }})
+        end
+        vm_exit(false, {{ step }}) if @pending_error
+        vm_exit(true, {{ step }}) if @status.yield?
+      when .tailcall?
+        b = Instr.b(i)
+        nparams1 = Instr.c(i)
+        delta = nparams1 != 0 ? ci.nextraargs + nparams1 : 0
+        if b != 0
+          @top = ra + b
+        else
+          b = @top - ra
+        end
+        ci.savedpc = pc
+        close_upvals(base) if Instr.k?(i)
+        n = pretailcall(ci, ra, b, delta)
+        vm_switch({{ step }}) if n == -1
+        vm_exit(!@pending_error, {{ step }}) if n < -1
+        ci.func -= delta
+        pos_call(ci, n)
+        vm_exit(false, {{ step }}) if ci.flag?(CIST::FRESH)
+        ci = ci.prev
+        vm_switch({{ step }})
+      when .return?
+        n = Instr.b(i) - 1
+        nparams1 = Instr.c(i)
+        n = @top - ra if n < 0
+        ci.savedpc = pc
+        if Instr.k?(i)
+          ci.u2 = n
+          @top = ci.top if @top < ci.top
+          close(base, Status::CLOSEKTOP, true)
+        end
+        ci.func -= ci.nextraargs + nparams1 if nparams1 != 0
+        @top = ra + n
+        pos_call(ci, n)
+        vm_exit(false, {{ step }}) if ci.flag?(CIST::FRESH)
+        ci = ci.prev
+        vm_switch({{ step }})
+      when .return0?
+        if @hookmask != 0
+          @top = ra
+          ci.savedpc = pc
+          pos_call(ci, 0)
+          vm_exit(false, {{ step }}) if ci.flag?(CIST::FRESH)
+          ci = ci.prev
+          vm_switch({{ step }})
+        end
+        nres = ci.nresults
+        @ci = ci.prev
+        @top = base - 1
+        while nres > 0
+          @stack[@top] = nil
+          @top += 1
+          nres -= 1
+        end
+        vm_exit(false, {{ step }}) if ci.flag?(CIST::FRESH)
+        ci = ci.prev
+        vm_switch({{ step }})
+      when .return1?
+        if @hookmask != 0
+          @top = ra + 1
+          ci.savedpc = pc
+          pos_call(ci, 1)
+          vm_exit(false, {{ step }}) if ci.flag?(CIST::FRESH)
+          ci = ci.prev
+          vm_switch({{ step }})
+        end
+        nres = ci.nresults
+        @ci = ci.prev
+        if nres == 0
+          @top = base - 1
+        else
+          @stack[base - 1] = @stack[ra]
+          @top = base
+          while nres > 1
+            @stack[@top] = nil
+            @top += 1
+            nres -= 1
+          end
+        end
+        vm_exit(false, {{ step }}) if ci.flag?(CIST::FRESH)
+        ci = ci.prev
+        vm_switch({{ step }})
+      when .forloop?
+        step = @stack[ra + 1]
+        if step.is_a?(Int64)
+          count = @stack[ra].as(Int64).to_u64!
+          if count > 0
+            @stack[ra] = (count - 1).to_i64!
+            @stack[ra + 2] = @stack[ra + 2].as(Int64) &+ step
+            pc -= Instr.bx(i)
+            vm_loop_back({{ step }})
+          end
+        elsif float_for_loop(ra)
+          pc -= Instr.bx(i)
+          vm_loop_back({{ step }})
+        end
+      when .forprep?
+        vm_save
+        pc += Instr.bx(i) + 1 if for_prep(ra)
+        {% unless step %}
+          # A loop starts: gives an execution engine the chance to take over.
+          if @hookmask == 0 && @state.engine && proto.engine_skip >= 0
+            ci.savedpc = pc
+            break
+          end
+        {% end %}
+      when .tforprep?
+        temp = @stack[ra + 3]
+        @stack[ra + 3] = @stack[ra + 2]
+        @stack[ra + 2] = temp
+        vm_save
+        new_tbc(ra + 2)
+        pc += Instr.bx(i)
+      when .tforcall?
+        @stack[ra + 5] = @stack[ra + 3]
+        @stack[ra + 4] = @stack[ra + 1]
+        @stack[ra + 3] = @stack[ra]
+        @top = ra + 6
+        ci.savedpc = pc
+        call(ra + 3, Instr.c(i))
+      when .tforloop?
+        unless @stack[ra + 3].nil?
+          pc -= Instr.bx(i)
+          vm_loop_back({{ step }})
+        end
+      when .setlist?
+        n = Instr.vb(i)
+        last = Instr.vc(i)
+        t = @stack[ra].as(Table)
+        if n == 0
+          n = @top - ra - 1
+        else
+          @top = ci.top
+        end
+        last += n
+        if Instr.k?(i)
+          last += Instr.ax(code[pc]) * (Instr::MAXARG_VC + 1)
+          pc += 1
+        end
+        t.resize_array(last.to_u32) if last > t.array_size
+        while n > 0
+          t.set_int(last.to_i64, @stack[ra + n])
+          last -= 1
+          n -= 1
+        end
+      when .closure?
+        vm_save
+        push_closure(proto.p[Instr.bx(i)], upvals, base, ra)
+        vm_check_gc(ra + 1)
+      when .vararg?
+        vm_save
+        get_varargs(ci, ra, Instr.c(i) - 1, Instr.k?(i) ? Instr.b(i) : -1)
+      when .getvarg?
+        @stack[ra] = get_vararg(ci, @stack[base + Instr.c(i)])
+      when .errnnil?
+        unless @stack[ra].nil?
+          vm_save
+          errnnil(proto, Instr.bx(i))
+        end
+      when .varargprep?
+        ci.savedpc = pc
+        adjust_varargs(ci, proto)
+        if @hookmask != 0
+          hook_call(ci)
+          line_hook_restart
+        end
+        base = ci.func + 1
+      when .extraarg?
+        # Only read as the argument of the previous instruction.
+      end
+    end
+
     # Runs Lua function calls from *ci* until the call that started this
     # execution returns; returns whether the coroutine yielded instead
     # ('luaV_execute').
@@ -119,6 +618,19 @@ module Lua
       loop do
         cl = @stack[ci.func].as(Closure)
         proto = cl.proto
+        if @hookmask == 0 && (engine = @state.engine) && (skip = proto.engine_skip) >= 0
+          if skip > 0 && !loop_start?(ci, proto)
+            proto.engine_skip = skip - 1
+          else
+            case engine.run(self, ci)
+            when Engine::SWITCH
+              ci = @ci
+              next
+            when Engine::RETURN then return false
+            when Engine::YIELD  then return true
+            end
+          end
+        end
         k = proto.k.to_unsafe
         code = proto.code.to_unsafe
         upvals = cl.upvals
@@ -132,454 +644,36 @@ module Lua
           i = code[pc]
           pc += 1
           ra = base + Instr.a(i)
-          case Instr.op(i)
-          when .move?
-            @stack[ra] = @stack[base + Instr.b(i)]
-          when .loadi?
-            @stack[ra] = Instr.sbx(i).to_i64
-          when .loadf?
-            @stack[ra] = Instr.sbx(i).to_f64
-          when .loadk?
-            @stack[ra] = k[Instr.bx(i)]
-          when .loadkx?
-            @stack[ra] = k[Instr.ax(code[pc])]
-            pc += 1
-          when .loadfalse?
-            @stack[ra] = false
-          when .lfalseskip?
-            @stack[ra] = false
-            pc += 1
-          when .loadtrue?
-            @stack[ra] = true
-          when .loadnil?
-            b = Instr.b(i)
-            while b >= 0
-              @stack[ra + b] = nil
-              b -= 1
-            end
-          when .getupval?
-            @stack[ra] = upvals[Instr.b(i)].get
-          when .setupval?
-            upvals[Instr.b(i)].set(@stack[ra])
-          when .gettabup?
-            b = Instr.b(i)
-            t = upvals[b].get
-            key = k[Instr.c(i)].as(Str)
-            v = t.is_a?(Table) ? t.get_str(key) : nil
-            if v.nil?
-              vm_save
-              v = finish_get(t, key, -2 - b)
-            end
-            @stack[ra] = v
-          when .gettable?
-            rb = base + Instr.b(i)
-            t = @stack[rb]
-            key = @stack[base + Instr.c(i)]
-            v = if t.is_a?(Table)
-                  key.is_a?(Int64) ? t.get_int(key) : t.get(key)
-                end
-            if v.nil?
-              vm_save
-              v = finish_get(t, key, rb)
-            end
-            @stack[ra] = v
-          when .geti?
-            rb = base + Instr.b(i)
-            t = @stack[rb]
-            key = Instr.c(i).to_i64
-            v = t.is_a?(Table) ? t.get_int(key) : nil
-            if v.nil?
-              vm_save
-              v = finish_get(t, key, rb)
-            end
-            @stack[ra] = v
-          when .getfield?
-            rb = base + Instr.b(i)
-            t = @stack[rb]
-            key = k[Instr.c(i)].as(Str)
-            v = t.is_a?(Table) ? t.get_str(key) : nil
-            if v.nil?
-              vm_save
-              v = finish_get(t, key, rb)
-            end
-            @stack[ra] = v
-          when .settabup?
-            a = Instr.a(i)
-            t = upvals[a].get
-            key = k[Instr.b(i)]
-            c = Instr.c(i)
-            val = Instr.k?(i) ? k[c] : @stack[base + c]
-            unless t.is_a?(Table) && t.replace?(key, val)
-              vm_save
-              finish_set(t, key, val, -2 - a)
-            end
-          when .settable?
-            t = @stack[ra]
-            key = @stack[base + Instr.b(i)]
-            c = Instr.c(i)
-            val = Instr.k?(i) ? k[c] : @stack[base + c]
-            unless t.is_a?(Table) && (key.is_a?(Int64) ? t.replace_int?(key, val) : t.replace?(key, val))
-              vm_save
-              finish_set(t, key, val, ra)
-            end
-          when .seti?
-            t = @stack[ra]
-            key = Instr.b(i).to_i64
-            c = Instr.c(i)
-            val = Instr.k?(i) ? k[c] : @stack[base + c]
-            unless t.is_a?(Table) && t.replace_int?(key, val)
-              vm_save
-              finish_set(t, key, val, ra)
-            end
-          when .setfield?
-            t = @stack[ra]
-            key = k[Instr.b(i)]
-            c = Instr.c(i)
-            val = Instr.k?(i) ? k[c] : @stack[base + c]
-            unless t.is_a?(Table) && t.replace?(key, val)
-              vm_save
-              finish_set(t, key, val, ra)
-            end
-          when .newtable?
-            b = Instr.vb(i)
-            b = 1 << (b - 1) if b > 0
-            c = Instr.vc(i)
-            c += Instr.ax(code[pc]) * (Instr::MAXARG_VC + 1) if Instr.k?(i)
-            pc += 1
-            vm_save
-            @stack[ra] = Table.new(c, b)
-            vm_check_gc(ra + 1)
-          when .self?
-            rb = base + Instr.b(i)
-            t = @stack[rb]
-            key = k[Instr.c(i)].as(Str)
-            @stack[ra + 1] = t
-            v = t.is_a?(Table) ? t.get_str(key) : nil
-            if v.nil?
-              vm_save
-              v = finish_get(t, key, rb)
-            end
-            @stack[ra] = v
-          when .addi?
-            vm_arithi(x &+ y, fx + fy)
-          when .addk?
-            vm_arith(k[Instr.c(i)], x &+ y, fx + fy)
-          when .subk?
-            vm_arith(k[Instr.c(i)], x &- y, fx - fy)
-          when .mulk?
-            vm_arith(k[Instr.c(i)], x &* y, fx * fy)
-          when .modk?
-            vm_save
-            vm_arith(k[Instr.c(i)], y == 0 ? mod_by_zero : Numbers.mod(x, y), Numbers.fmod(fx, fy))
-          when .powk?
-            vm_arithf(k[Instr.c(i)], Numbers.pow(fx, fy))
-          when .divk?
-            vm_arithf(k[Instr.c(i)], fx / fy)
-          when .idivk?
-            vm_save
-            vm_arith(k[Instr.c(i)], y == 0 ? div_by_zero : Numbers.idiv(x, y), Numbers.fidiv(fx, fy))
-          when .bandk?
-            vm_bitwise(k[Instr.c(i)], x & y)
-          when .bork?
-            vm_bitwise(k[Instr.c(i)], x | y)
-          when .bxork?
-            vm_bitwise(k[Instr.c(i)], x ^ y)
-          when .shli?
-            if x = Numbers.to_integer_ns?(@stack[base + Instr.b(i)])
-              pc += 1
-              @stack[ra] = Numbers.shift_left(Instr.sc(i).to_i64, x)
-            end
-          when .shri?
-            if x = Numbers.to_integer_ns?(@stack[base + Instr.b(i)])
-              pc += 1
-              @stack[ra] = Numbers.shift_left(x, -Instr.sc(i).to_i64)
-            end
-          when .add?
-            vm_arith(@stack[base + Instr.c(i)], x &+ y, fx + fy)
-          when .sub?
-            vm_arith(@stack[base + Instr.c(i)], x &- y, fx - fy)
-          when .mul?
-            vm_arith(@stack[base + Instr.c(i)], x &* y, fx * fy)
-          when .mod?
-            vm_save
-            vm_arith(@stack[base + Instr.c(i)], y == 0 ? mod_by_zero : Numbers.mod(x, y), Numbers.fmod(fx, fy))
-          when .pow?
-            vm_arithf(@stack[base + Instr.c(i)], Numbers.pow(fx, fy))
-          when .div?
-            vm_arithf(@stack[base + Instr.c(i)], fx / fy)
-          when .idiv?
-            vm_save
-            vm_arith(@stack[base + Instr.c(i)], y == 0 ? div_by_zero : Numbers.idiv(x, y), Numbers.fidiv(fx, fy))
-          when .band?
-            vm_bitwise(@stack[base + Instr.c(i)], x & y)
-          when .bor?
-            vm_bitwise(@stack[base + Instr.c(i)], x | y)
-          when .bxor?
-            vm_bitwise(@stack[base + Instr.c(i)], x ^ y)
-          when .shl?
-            vm_bitwise(@stack[base + Instr.c(i)], Numbers.shift_left(x, y))
-          when .shr?
-            vm_bitwise(@stack[base + Instr.c(i)], Numbers.shift_right(x, y))
-          when .mmbin?
-            rb = base + Instr.b(i)
-            result = base + Instr.a(code[pc - 2])
-            vm_save
-            v = try_bin_tm(@stack[ra], @stack[rb], ra, rb, TM.new(Instr.c(i).to_u8))
-            @stack[result] = v
-          when .mmbini?
-            result = base + Instr.a(code[pc - 2])
-            vm_save
-            v = try_bin_assoc_tm(@stack[ra], Instr.sb(i).to_i64, ra, Instr.k?(i), TM.new(Instr.c(i).to_u8))
-            @stack[result] = v
-          when .mmbink?
-            result = base + Instr.a(code[pc - 2])
-            vm_save
-            v = try_bin_assoc_tm(@stack[ra], k[Instr.b(i)], ra, Instr.k?(i), TM.new(Instr.c(i).to_u8))
-            @stack[result] = v
-          when .unm?
-            rb = base + Instr.b(i)
-            vb = @stack[rb]
-            case vb
-            when Int64   then @stack[ra] = 0_i64 &- vb
-            when Float64 then @stack[ra] = -vb
-            else
-              vm_save
-              v = try_bin_tm(vb, vb, rb, rb, TM::UNM)
-              @stack[ra] = v
-            end
-          when .bnot?
-            rb = base + Instr.b(i)
-            vb = @stack[rb]
-            if x = Numbers.to_integer_ns?(vb)
-              @stack[ra] = ~x
-            else
-              vm_save
-              v = try_bin_tm(vb, vb, rb, rb, TM::BNOT)
-              @stack[ra] = v
-            end
-          when .not?
-            @stack[ra] = Values.falsy?(@stack[base + Instr.b(i)])
-          when .len?
-            vm_save
-            obj_len(ra, base + Instr.b(i))
-          when .concat?
-            n = Instr.b(i)
-            @top = ra + n
-            ci.savedpc = pc
-            concat(n)
-            vm_check_gc
-          when .close?
-            vm_save
-            close(ra, Status::OK, true)
-          when .tbc?
-            vm_save
-            new_tbc(ra)
-          when .jmp?
-            pc += Instr.sj(i)
-          when .eq?
-            vm_save
-            vm_cond_jump(equal_obj?(@stack[ra], @stack[base + Instr.b(i)]))
-          when .lt?
-            vm_order("<", "less_than?")
-          when .le?
-            vm_order("<=", "less_equal?")
-          when .eqk?
-            vm_cond_jump(Values.raw_equal?(@stack[ra], k[Instr.b(i)]))
-          when .eqi?
-            va = @stack[ra]
-            im = Instr.sb(i)
-            cond = case va
-                   when Int64   then va == im
-                   when Float64 then va == im.to_f64
-                   else              false
-                   end
-            vm_cond_jump(cond)
-          when .lti?
-            vm_order_i("<", false, "LT")
-          when .lei?
-            vm_order_i("<=", false, "LE")
-          when .gti?
-            vm_order_i(">", true, "LT")
-          when .gei?
-            vm_order_i(">=", true, "LE")
-          when .test?
-            vm_cond_jump(Values.truthy?(@stack[ra]))
-          when .testset?
-            vb = @stack[base + Instr.b(i)]
-            if Values.falsy?(vb) == Instr.k?(i)
-              pc += 1
-            else
-              @stack[ra] = vb
-              pc += Instr.sj(code[pc]) + 1
-            end
-          when .call?
-            b = Instr.b(i)
-            @top = ra + b if b != 0
-            ci.savedpc = pc
-            if newci = precall(ra, Instr.c(i) - 1)
-              ci = newci
-              break
-            end
-            return false if @pending_error
-            return true if @status.yield?
-          when .tailcall?
-            b = Instr.b(i)
-            nparams1 = Instr.c(i)
-            delta = nparams1 != 0 ? ci.nextraargs + nparams1 : 0
-            if b != 0
-              @top = ra + b
-            else
-              b = @top - ra
-            end
-            ci.savedpc = pc
-            close_upvals(base) if Instr.k?(i)
-            n = pretailcall(ci, ra, b, delta)
-            break if n == -1
-            return !@pending_error if n < -1
-            ci.func -= delta
-            pos_call(ci, n)
-            return false if ci.flag?(CIST::FRESH)
-            ci = ci.prev
-            break
-          when .return?
-            n = Instr.b(i) - 1
-            nparams1 = Instr.c(i)
-            n = @top - ra if n < 0
-            ci.savedpc = pc
-            if Instr.k?(i)
-              ci.u2 = n
-              @top = ci.top if @top < ci.top
-              close(base, Status::CLOSEKTOP, true)
-            end
-            ci.func -= ci.nextraargs + nparams1 if nparams1 != 0
-            @top = ra + n
-            pos_call(ci, n)
-            return false if ci.flag?(CIST::FRESH)
-            ci = ci.prev
-            break
-          when .return0?
-            if @hookmask != 0
-              @top = ra
-              ci.savedpc = pc
-              pos_call(ci, 0)
-              return false if ci.flag?(CIST::FRESH)
-              ci = ci.prev
-              break
-            end
-            nres = ci.nresults
-            @ci = ci.prev
-            @top = base - 1
-            while nres > 0
-              @stack[@top] = nil
-              @top += 1
-              nres -= 1
-            end
-            return false if ci.flag?(CIST::FRESH)
-            ci = ci.prev
-            break
-          when .return1?
-            if @hookmask != 0
-              @top = ra + 1
-              ci.savedpc = pc
-              pos_call(ci, 1)
-              return false if ci.flag?(CIST::FRESH)
-              ci = ci.prev
-              break
-            end
-            nres = ci.nresults
-            @ci = ci.prev
-            if nres == 0
-              @top = base - 1
-            else
-              @stack[base - 1] = @stack[ra]
-              @top = base
-              while nres > 1
-                @stack[@top] = nil
-                @top += 1
-                nres -= 1
-              end
-            end
-            return false if ci.flag?(CIST::FRESH)
-            ci = ci.prev
-            break
-          when .forloop?
-            step = @stack[ra + 1]
-            if step.is_a?(Int64)
-              count = @stack[ra].as(Int64).to_u64!
-              if count > 0
-                @stack[ra] = (count - 1).to_i64!
-                @stack[ra + 2] = @stack[ra + 2].as(Int64) &+ step
-                pc -= Instr.bx(i)
-              end
-            elsif float_for_loop(ra)
-              pc -= Instr.bx(i)
-            end
-          when .forprep?
-            vm_save
-            pc += Instr.bx(i) + 1 if for_prep(ra)
-          when .tforprep?
-            temp = @stack[ra + 3]
-            @stack[ra + 3] = @stack[ra + 2]
-            @stack[ra + 2] = temp
-            vm_save
-            new_tbc(ra + 2)
-            pc += Instr.bx(i)
-          when .tforcall?
-            @stack[ra + 5] = @stack[ra + 3]
-            @stack[ra + 4] = @stack[ra + 1]
-            @stack[ra + 3] = @stack[ra]
-            @top = ra + 6
-            ci.savedpc = pc
-            call(ra + 3, Instr.c(i))
-          when .tforloop?
-            pc -= Instr.bx(i) unless @stack[ra + 3].nil?
-          when .setlist?
-            n = Instr.vb(i)
-            last = Instr.vc(i)
-            t = @stack[ra].as(Table)
-            if n == 0
-              n = @top - ra - 1
-            else
-              @top = ci.top
-            end
-            last += n
-            if Instr.k?(i)
-              last += Instr.ax(code[pc]) * (Instr::MAXARG_VC + 1)
-              pc += 1
-            end
-            t.resize_array(last.to_u32) if last > t.array_size
-            while n > 0
-              t.set_int(last.to_i64, @stack[ra + n])
-              last -= 1
-              n -= 1
-            end
-          when .closure?
-            vm_save
-            push_closure(proto.p[Instr.bx(i)], upvals, base, ra)
-            vm_check_gc(ra + 1)
-          when .vararg?
-            vm_save
-            get_varargs(ci, ra, Instr.c(i) - 1, Instr.k?(i) ? Instr.b(i) : -1)
-          when .getvarg?
-            @stack[ra] = get_vararg(ci, @stack[base + Instr.c(i)])
-          when .errnnil?
-            unless @stack[ra].nil?
-              vm_save
-              errnnil(proto, Instr.bx(i))
-            end
-          when .varargprep?
-            ci.savedpc = pc
-            adjust_varargs(ci, proto)
-            if @hookmask != 0
-              hook_call(ci)
-              line_hook_restart
-            end
-            base = ci.func + 1
-          when .extraarg?
-            # Only read as the argument of the previous instruction.
-          end
+          vm_dispatch(false)
         end
       end
+    end
+
+    # Whether *ci* goes on right after a numeric `for` loop preparation.
+    private def loop_start?(ci : CallInfo, proto : Proto) : Bool
+      pc = ci.savedpc - 1
+      pc >= 0 && Instr.op(proto.code.unsafe_fetch(pc)).forprep?
+    end
+
+    # Executes the instruction at the saved pc of *ci*, the running Lua call,
+    # as `#execute` would; returns `Engine::NEXT` when the call goes on at
+    # its saved pc, `Engine::SWITCH` when `@ci` changed, or how the
+    # execution ended (`Engine::RETURN`, `Engine::YIELD`). The caller runs
+    # the hooks: this method ignores them.
+    protected def execute_step(ci : CallInfo) : Int32
+      cl = @stack[ci.func].as(Closure)
+      proto = cl.proto
+      k = proto.k.to_unsafe
+      code = proto.code.to_unsafe
+      upvals = cl.upvals
+      pc = ci.savedpc
+      base = ci.func + 1
+      i = code[pc]
+      pc += 1
+      ra = base + Instr.a(i)
+      vm_dispatch(true)
+      ci.savedpc = pc
+      Engine::NEXT
     end
 
     # Completes the instruction interrupted by a yield inside a metamethod

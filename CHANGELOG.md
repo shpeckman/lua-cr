@@ -6,6 +6,18 @@
 
 - Benchmark results of 0.1.21 in `bench/results/0.1.21.json`, the first
   from three builds.
+- Extension point for a second execution tier such as a JIT compiler
+  (`:nodoc:`): `State#engine` takes a `Lua::Engine`, which the
+  interpreter hands each Lua call at its start, at returns to it and at
+  loop starts and back edges while no hook or execution limit is active;
+  `Coroutine#execute_step` runs one instruction, `Proto#engine_skip`
+  throttles the hand-offs. Without an engine the interpreter runs as
+  before.
+- `Lua::CLI` lives in `src/lua/cli.cr` so other shards can reuse the
+  standalone interpreter; `CLI.banner` and `CLI.prepare` (`:nodoc:`) set
+  its `-v` name and prepare its state.
+- `LUA_TESTS_LIMIT` sets the instruction limit of `make official`; 0 runs
+  without one.
 
 ## 0.1.21 (2026-12-08)
 
