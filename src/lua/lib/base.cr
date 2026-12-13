@@ -227,7 +227,7 @@ module Lua
           co.push 0_i64
         when 2
           state.collect_garbage(co)
-          GC.collect
+          GC.collect # semcheck:disable ManualGCCollect -- collectgarbage("collect") asks for it
           co.push 0_i64
         when 3
           co.push state.gc_count

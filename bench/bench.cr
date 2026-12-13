@@ -438,7 +438,7 @@ module Bench
       output, error = IO::Memory.new, IO::Memory.new
       status = Process.run(command[0], command[1..], env: env, output: output, error: error)
       unless status.success?
-        STDERR.puts "#{entry.name} on #{interpreter} failed:", error.to_s
+        STDERR.puts "#{entry.name} on #{interpreter} failed:", error
         return
       end
       output.to_s.each_line do |line|
